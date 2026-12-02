@@ -1,0 +1,88 @@
+/** Ticks por semínima. 1 colcheia = 240, 1 semicolcheia = 120. */
+export const PPQ = 480;
+
+export type Ticks = number;
+/** Altura em MIDI, sempre em som real (concert pitch). */
+export type Pitch = number;
+export type Instrument = 'trompete' | 'trombone';
+
+/** Fórmula de compasso: 2/4, 3/4, 4/4, 6/8... */
+export interface Meter {
+  beats: number;
+  unit: 2 | 4 | 8;
+}
+
+export type Position = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+export type Embouchure = 1 | 2 | 3 | 4 | 5;
+
+export interface Fingering {
+  position: Position;
+  embouchure: Embouchure;
+}
+
+export interface Arrangement {
+  schemaVersion: 1;
+  id: string;
+  title: string;
+  artist?: string;
+  arranger?: string;
+  /** v1, v2... vai no rodapé do cartão. */
+  version: number;
+  /** Fórmula inicial da música. */
+  meter: Meter;
+  /** Andamento inicial, em semínimas por minuto. */
+  tempoBpm: number;
+  sections: Section[];
+  /** Ids de seção na ordem tocada, ex.: ['intro','A','A','B']. */
+  form: string[];
+  voices: Voice[];
+}
+
+export interface Section {
+  id: string;
+  name: string;
+  bars: Bar[];
+  /** Casas no fim da seção (1ª e 2ª vez). */
+  endings?: Ending[];
+}
+
+export interface Ending {
+  number: 1 | 2;
+  bars: Bar[];
+}
+
+export interface Bar {
+  /** Único no arranjo inteiro. */
+  id: string;
+  /** Só quando muda; senão herda do compasso anterior. */
+  meter?: Meter;
+  /** Só quando muda; senão herda do compasso anterior. Semínimas por minuto. */
+  tempoBpm?: number;
+  /** Compasso incompleto (anacruse): não recebe número e não toca quando a seção se repete em seguida. */
+  pickup?: boolean;
+  /** Duração real de um compasso incompleto. Padrão: a da fórmula. */
+  length?: Ticks;
+  fermata?: boolean;
+}
+
+export interface Voice {
+  id: string;
+  name: string;
+  instrument: Instrument;
+  notes: NoteEvent[];
+}
+
+export interface NoteEvent {
+  id: string;
+  /** Bar.id: a nota pertence ao compasso. */
+  bar: string;
+  /** Posição dentro do compasso. */
+  start: Ticks;
+  /** Pode passar do fim do compasso (ligadura). */
+  dur: Ticks;
+  pitch: Pitch;
+  /** a/b: toque uma ou outra; `pitch` é a principal. */
+  alternatives?: Pitch[];
+  /** Override manual; senão é calculado por toFingering. */
+  fingering?: Fingering;
+}

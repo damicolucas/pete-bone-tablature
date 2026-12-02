@@ -1,0 +1,21 @@
+# Tablatura Pete Bone
+
+App para criar, ouvir e imprimir tablaturas de fanfarra no método de posições do Pete Bone (trompete e trombone), com o ritmo visível numa régua de tempos acima dos números.
+
+- Plano: [`docs/plano.md`](docs/plano.md)
+
+## Estado
+
+| Fase | Situação |
+| --- | --- |
+| 0 – Fundação (`packages/core`) | ✅ modelo por compasso, tabelas, escolha de posição, validação, forma |
+| 1 – MVP (editor, player, cartão) | próxima |
+
+## Desenvolvimento
+
+Requer Node 22 e pnpm 10.
+
+```
+pnpm i
+pnpm test
+```

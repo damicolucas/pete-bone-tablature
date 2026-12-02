@@ -1,0 +1,759 @@
+{
+  "schemaVersion": 1,
+  "id": "bocas-malditas",
+  "title": "Bocas Malditas",
+  "artist": "Turma do Funil",
+  "arranger": "Lila Pastore",
+  "version": 2,
+  "meter": {
+    "beats": 2,
+    "unit": 4
+  },
+  "tempoBpm": 120,
+  "sections": [
+    {
+      "id": "intro",
+      "name": "Intro",
+      "bars": [
+        {
+          "id": "intro-0",
+          "pickup": true,
+          "length": 480,
+          "meter": {
+            "beats": 6,
+            "unit": 4
+          },
+          "tempoBpm": 52.5
+        },
+        {
+          "id": "intro-1"
+        },
+        {
+          "id": "intro-2"
+        },
+        {
+          "id": "intro-3"
+        }
+      ]
+    },
+    {
+      "id": "A",
+      "name": "A",
+      "bars": [
+        {
+          "id": "A-0",
+          "pickup": true,
+          "length": 240,
+          "meter": {
+            "beats": 2,
+            "unit": 4
+          },
+          "tempoBpm": 120
+        },
+        {
+          "id": "A-1"
+        },
+        {
+          "id": "A-2"
+        },
+        {
+          "id": "A-3"
+        },
+        {
+          "id": "A-4"
+        },
+        {
+          "id": "A-5"
+        },
+        {
+          "id": "A-6"
+        },
+        {
+          "id": "A-7"
+        },
+        {
+          "id": "A-8"
+        },
+        {
+          "id": "A-9"
+        },
+        {
+          "id": "A-10"
+        },
+        {
+          "id": "A-11"
+        },
+        {
+          "id": "A-12"
+        },
+        {
+          "id": "A-13"
+        },
+        {
+          "id": "A-14"
+        }
+      ],
+      "endings": [
+        {
+          "number": 1,
+          "bars": [
+            {
+              "id": "A-15a"
+            },
+            {
+              "id": "A-16a"
+            }
+          ]
+        },
+        {
+          "number": 2,
+          "bars": [
+            {
+              "id": "A-15b"
+            },
+            {
+              "id": "A-16b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B",
+      "name": "B",
+      "bars": [
+        {
+          "id": "B-1"
+        },
+        {
+          "id": "B-2"
+        },
+        {
+          "id": "B-3"
+        },
+        {
+          "id": "B-4"
+        },
+        {
+          "id": "B-5"
+        },
+        {
+          "id": "B-6"
+        },
+        {
+          "id": "B-7"
+        },
+        {
+          "id": "B-8"
+        },
+        {
+          "id": "B-9"
+        },
+        {
+          "id": "B-10"
+        },
+        {
+          "id": "B-11"
+        },
+        {
+          "id": "B-12"
+        },
+        {
+          "id": "B-13"
+        },
+        {
+          "id": "B-14"
+        },
+        {
+          "id": "B-15"
+        }
+      ]
+    }
+  ],
+  "form": [
+    "intro",
+    "A",
+    "A",
+    "B",
+    "A",
+    "A",
+    "B"
+  ],
+  "voices": [
+    {
+      "id": "trombone-1",
+      "name": "Trombone",
+      "instrument": "trombone",
+      "notes": [
+        {
+          "id": "n1",
+          "bar": "intro-0",
+          "start": 0,
+          "dur": 480,
+          "pitch": 52
+        },
+        {
+          "id": "n2",
+          "bar": "intro-1",
+          "start": 0,
+          "dur": 1920,
+          "pitch": 45,
+          "alternatives": [
+            48
+          ]
+        },
+        {
+          "id": "n3",
+          "bar": "intro-1",
+          "start": 2400,
+          "dur": 480,
+          "pitch": 45,
+          "alternatives": [
+            48
+          ]
+        },
+        {
+          "id": "n4",
+          "bar": "intro-2",
+          "start": 0,
+          "dur": 1920,
+          "pitch": 48,
+          "alternatives": [
+            53
+          ]
+        },
+        {
+          "id": "n5",
+          "bar": "intro-2",
+          "start": 2400,
+          "dur": 480,
+          "pitch": 48,
+          "alternatives": [
+            53
+          ]
+        },
+        {
+          "id": "n6",
+          "bar": "intro-3",
+          "start": 0,
+          "dur": 1920,
+          "pitch": 47,
+          "alternatives": [
+            50
+          ]
+        },
+        {
+          "id": "n7",
+          "bar": "A-0",
+          "start": 0,
+          "dur": 240,
+          "pitch": 45
+        },
+        {
+          "id": "n8",
+          "bar": "A-1",
+          "start": 0,
+          "dur": 720,
+          "pitch": 50
+        },
+        {
+          "id": "n9",
+          "bar": "A-1",
+          "start": 720,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n10",
+          "bar": "A-2",
+          "start": 0,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n11",
+          "bar": "A-2",
+          "start": 240,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n12",
+          "bar": "A-2",
+          "start": 480,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n13",
+          "bar": "A-2",
+          "start": 720,
+          "dur": 240,
+          "pitch": 55
+        },
+        {
+          "id": "n14",
+          "bar": "A-3",
+          "start": 0,
+          "dur": 960,
+          "pitch": 53
+        },
+        {
+          "id": "n15",
+          "bar": "A-4",
+          "start": 0,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n16",
+          "bar": "A-4",
+          "start": 240,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n17",
+          "bar": "A-4",
+          "start": 480,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n18",
+          "bar": "A-4",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n19",
+          "bar": "A-5",
+          "start": 0,
+          "dur": 240,
+          "pitch": 48
+        },
+        {
+          "id": "n20",
+          "bar": "A-5",
+          "start": 240,
+          "dur": 240,
+          "pitch": 48
+        },
+        {
+          "id": "n21",
+          "bar": "A-5",
+          "start": 480,
+          "dur": 240,
+          "pitch": 48
+        },
+        {
+          "id": "n22",
+          "bar": "A-5",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n23",
+          "bar": "A-6",
+          "start": 0,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n24",
+          "bar": "A-6",
+          "start": 240,
+          "dur": 240,
+          "pitch": 48
+        },
+        {
+          "id": "n25",
+          "bar": "A-6",
+          "start": 480,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n26",
+          "bar": "A-6",
+          "start": 720,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n27",
+          "bar": "A-7",
+          "start": 0,
+          "dur": 480,
+          "pitch": 53
+        },
+        {
+          "id": "n28",
+          "bar": "A-7",
+          "start": 480,
+          "dur": 480,
+          "pitch": 48
+        },
+        {
+          "id": "n29",
+          "bar": "A-8",
+          "start": 480,
+          "dur": 480,
+          "pitch": 53
+        },
+        {
+          "id": "n30",
+          "bar": "A-9",
+          "start": 0,
+          "dur": 480,
+          "pitch": 52
+        },
+        {
+          "id": "n31",
+          "bar": "A-9",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n32",
+          "bar": "A-10",
+          "start": 0,
+          "dur": 240,
+          "pitch": 48
+        },
+        {
+          "id": "n33",
+          "bar": "A-10",
+          "start": 240,
+          "dur": 240,
+          "pitch": 48
+        },
+        {
+          "id": "n34",
+          "bar": "A-10",
+          "start": 480,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n35",
+          "bar": "A-10",
+          "start": 720,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n36",
+          "bar": "A-11",
+          "start": 0,
+          "dur": 480,
+          "pitch": 53
+        },
+        {
+          "id": "n37",
+          "bar": "A-11",
+          "start": 480,
+          "dur": 480,
+          "pitch": 50
+        },
+        {
+          "id": "n38",
+          "bar": "A-12",
+          "start": 0,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n39",
+          "bar": "A-12",
+          "start": 240,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n40",
+          "bar": "A-12",
+          "start": 480,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n41",
+          "bar": "A-12",
+          "start": 720,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n42",
+          "bar": "A-13",
+          "start": 0,
+          "dur": 480,
+          "pitch": 57
+        },
+        {
+          "id": "n43",
+          "bar": "A-13",
+          "start": 480,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n44",
+          "bar": "A-13",
+          "start": 720,
+          "dur": 480,
+          "pitch": 57
+        },
+        {
+          "id": "n45",
+          "bar": "A-14",
+          "start": 240,
+          "dur": 240,
+          "pitch": 55
+        },
+        {
+          "id": "n46",
+          "bar": "A-14",
+          "start": 480,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n47",
+          "bar": "A-14",
+          "start": 720,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n48",
+          "bar": "A-15a",
+          "start": 0,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n49",
+          "bar": "A-16a",
+          "start": 240,
+          "dur": 240,
+          "pitch": 45
+        },
+        {
+          "id": "n50",
+          "bar": "A-16a",
+          "start": 720,
+          "dur": 240,
+          "pitch": 45
+        },
+        {
+          "id": "n51",
+          "bar": "A-15b",
+          "start": 0,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n52",
+          "bar": "A-15b",
+          "start": 240,
+          "dur": 1200,
+          "pitch": 50
+        },
+        {
+          "id": "n53",
+          "bar": "A-16b",
+          "start": 480,
+          "dur": 960,
+          "pitch": 53
+        },
+        {
+          "id": "n54",
+          "bar": "B-1",
+          "start": 480,
+          "dur": 480,
+          "pitch": 49
+        },
+        {
+          "id": "n55",
+          "bar": "B-2",
+          "start": 0,
+          "dur": 1200,
+          "pitch": 49
+        },
+        {
+          "id": "n56",
+          "bar": "B-3",
+          "start": 240,
+          "dur": 240,
+          "pitch": 49
+        },
+        {
+          "id": "n57",
+          "bar": "B-3",
+          "start": 480,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n58",
+          "bar": "B-3",
+          "start": 720,
+          "dur": 480,
+          "pitch": 52
+        },
+        {
+          "id": "n59",
+          "bar": "B-4",
+          "start": 240,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n60",
+          "bar": "B-4",
+          "start": 720,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n61",
+          "bar": "B-5",
+          "start": 0,
+          "dur": 960,
+          "pitch": 48
+        },
+        {
+          "id": "n62",
+          "bar": "B-6",
+          "start": 0,
+          "dur": 960,
+          "pitch": 48
+        },
+        {
+          "id": "n63",
+          "bar": "B-7",
+          "start": 0,
+          "dur": 960,
+          "pitch": 49
+        },
+        {
+          "id": "n64",
+          "bar": "B-8",
+          "start": 0,
+          "dur": 960,
+          "pitch": 50
+        },
+        {
+          "id": "n65",
+          "bar": "B-9",
+          "start": 240,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n66",
+          "bar": "B-9",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n67",
+          "bar": "B-10",
+          "start": 240,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n68",
+          "bar": "B-10",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n69",
+          "bar": "B-11",
+          "start": 0,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n70",
+          "bar": "B-11",
+          "start": 240,
+          "dur": 240,
+          "pitch": 52
+        },
+        {
+          "id": "n71",
+          "bar": "B-11",
+          "start": 480,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n72",
+          "bar": "B-11",
+          "start": 720,
+          "dur": 240,
+          "pitch": 53
+        },
+        {
+          "id": "n73",
+          "bar": "B-12",
+          "start": 0,
+          "dur": 720,
+          "pitch": 50
+        },
+        {
+          "id": "n74",
+          "bar": "B-12",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n75",
+          "bar": "B-13",
+          "start": 0,
+          "dur": 480,
+          "pitch": 45
+        },
+        {
+          "id": "n76",
+          "bar": "B-13",
+          "start": 480,
+          "dur": 480,
+          "pitch": 47
+        },
+        {
+          "id": "n77",
+          "bar": "B-14",
+          "start": 0,
+          "dur": 480,
+          "pitch": 49
+        },
+        {
+          "id": "n78",
+          "bar": "B-14",
+          "start": 480,
+          "dur": 480,
+          "pitch": 52
+        },
+        {
+          "id": "n79",
+          "bar": "B-15",
+          "start": 0,
+          "dur": 960,
+          "pitch": 50
+        }
+      ]
+    }
+  ]
+}

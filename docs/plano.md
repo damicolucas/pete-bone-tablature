@@ -1,0 +1,124 @@
+# App de Tablatura Pete Bone — Plano
+
+Versão viva (editável): https://claude.ai/artifact/MCALbEDn3bXqovy94xMPvq — este arquivo é uma cópia para o repositório.
+
+## Visão e problema
+
+O app permite criar, ouvir e imprimir tablaturas no método de posições do Pete Bone (posição 1–7 + embocadura pela formatação do número), com o ritmo visível sem exigir leitura de partitura.
+
+Hoje a fanfarra lê a tablatura em papel, muitas vezes recortado e preso no instrumento. Os números dizem qual nota tocar, mas não quando nem por quanto tempo. Isso pesa mais na harmonia. Sinais como `-`, `.` e `( )` são usados sem significado fixo.
+
+**Para quem:** integrantes da fanfarra (trompete e trombone), a maioria sem formação musical. Vários montam arranjos.
+
+**A prova de conceito validou** ([cartão de Bocas Malditas](https://claude.ai/artifact/1r5h6Lr2tVQ6LkcLvLAy3P)):
+
+- A régua de tempos acima dos números mostra o ritmo sem mudar a forma como o grupo lê as notas.
+- Casas de 1ª e 2ª vez substituem os parênteses.
+- O player com destaque nota a nota revela erros de escrita.
+- Na intro, `a/b` não é acorde: significa "toque uma **ou** outra", geralmente a versão oitavada.
+
+## Decisões
+
+- A tablatura é uma *visão*: cada nota guarda altura real, início e duração; posição e embocadura são calculadas.
+- Números e as 5 embocaduras ficam como o grupo usa hoje. Sinais antigos (`-`, `.`, `( )`) não são mantidos.
+- O ritmo vai numa camada separada (a régua).
+- Duas visões do mesmo dado: grade de edição na tela e cartão compacto para impressão.
+- Trompete e trombone; várias vozes sincronizadas por música.
+- Sem contas e sem servidor no início: compartilhamento por arquivo ou link.
+- Entrada: importar partitura (MusicXML/MIDI, fase 2) ou escrever na mão.
+- **O compasso é a unidade do modelo**, com fórmula própria (2/4, 3/4, 4/4, 6/8), herdada do anterior até mudar.
+
+## Glossário
+
+| Termo | Significado |
+| --- | --- |
+| Posição | 1–7: pistos (trompete) ou vara (trombone) |
+| Embocadura | 1–5, grave → agudo: sublinhado · normal · **negrito** · contorno · contorno + barra em cima |
+| Voz | Uma linha de notas de um instrumento (ex.: Trombone – melodia) |
+| Régua de tempos | Ponto grande = tempo (pulso), ponto pequeno = contratempo |
+| Nota segura | Traço depois do número até onde a nota termina |
+| Pausa | Espaço vazio sob um ponto |
+| Seção / Forma | Blocos nomeados (Intro, A, B) e a ordem em que tocam |
+| Casa (1ª/2ª) | Final diferente de uma seção em cada repetição |
+| Alternativa `a/b` | Toque uma ou outra; a primeira é a principal |
+
+## Regras dos instrumentos
+
+Tabelas em `packages/core/src/instruments.ts` (células cinzas = alternativas).
+
+- **Trombone:** tabela = som real + 12 (confirmado no áudio: posição 2, emb. 1 = La3 na tabela soa La2).
+- **Trompete (Si♭):** tabela = som real + 2 (a confirmar com gravação do grupo).
+- Mesma posição + embocadura soam com uma oitava de diferença entre os dois.
+
+## Formato impresso
+
+| Elemento | Como aparece |
+| --- | --- |
+| Número | Posição 1–7, formatado pela embocadura |
+| Ponto grande | Cada pulso: 2 em 2/4, 3 em 3/4, 4 em 4/4, 2 em 6/8 (de 3 colcheias) |
+| Ponto pequeno | Subdivisão (colcheia); semicolcheia só onde houver |
+| Traço | Nota segura; atravessa barras |
+| Vazio | Pausa |
+| Barra fina + número | Fim de compasso; numeração por seção (A1…A16) |
+| `‖:` `:‖` / colchete 1ª, 2ª | Repetição e casas, a 2ª alinhada sob a 1ª |
+| Fórmula pequena acima | Compasso onde a fórmula muda |
+| Barra dupla | Fim |
+
+Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 4/4, 3 em 6/8. Coluna de anacruse reservada em todas as linhas. Seção não quebra no meio da linha. Tamanhos: A4, meio A4, cartão de lira (medida a confirmar). Todas as vozes compartilham numeração e layout.
+
+## Fases
+
+| Fase | Entrega | Pronto quando |
+| --- | --- | --- |
+| 0 – Fundação | Modelo, tabelas, `toFingering`, validação, (de)serialização | Bocas Malditas existe como JSON e passa nos testes ✅ |
+| 1 – MVP | Editor em grade, vozes, player, cartão PDF, compartilhar | Um integrante monta uma música nova e imprime o cartão |
+| 2 – Importação | MusicXML e MIDI → vozes com posições automáticas | Partitura do MuseScore vira tablatura revisável em < 5 min |
+| 3 – Educação | Partitura sincronizada, lições, quizzes | Quem só lê tablatura identifica figuras rítmicas básicas |
+| 4 – Extras | Contas/biblioteca compartilhada, OMR, edição colaborativa | Decidir após uso real |
+
+### Histórias do MVP
+
+1. **Escrever uma nota:** posição → notas da posição → embocadura → duração. Atalhos 1–7, ↑↓, teclas de duração.
+2. **Validar o compasso:** compassos com problema ficam em vermelho e o cartão não exporta.
+3. **Alternativa de oitava** `a/b`.
+4. **Várias vozes** empilhadas e alinhadas no tempo.
+5. **Ouvir:** tudo, seção, voz solo/mudo; metrônomo, andamento 50–100%, loop, destaque da nota; casas seguem a forma.
+6. **Imprimir o cartão** por voz e tamanho.
+7. **Compartilhar** `.pbtab.json` ou link.
+8. **Biblioteca local** (IndexedDB), offline como PWA.
+9. **Fórmula de compasso:** escolher ao criar e trocar a partir de qualquer compasso; notas que não couberem são apontadas, não apagadas.
+
+## Arquitetura
+
+PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; editor e importação escrevem no modelo; cartão, player e biblioteca leem dele.
+
+| Camada | Escolha |
+| --- | --- |
+| App | Vite + React + TS, vite-plugin-pwa |
+| Estado | Zustand + undo/redo |
+| Render | SVG próprio a partir de `layoutCard` |
+| PDF | Impressão do navegador com `@page`; svg2pdf.js + jsPDF se precisar |
+| Áudio | Tone.js + samples CC0 (verificar licença) |
+| Importação | MusicXML (DOMParser) + `@tonejs/midi` |
+| Partitura | OpenSheetMusicDisplay ou VexFlow (fase 3) |
+| Armazenamento | IndexedDB (idb-keyval) + lz-string |
+| Fonte | Barlow Condensed (OFL) |
+| Testes | Vitest no core; Playwright com snapshot do cartão |
+
+## Algoritmos
+
+1. `toFingering` — Viterbi na voz inteira: custo = distância de posição + mudança de embocadura + penalidade de célula cinza; `fingering` manual é restrição fixa. ✅
+2. `validateBars` — compasso a compasso contra a fórmula daquele compasso; sobreposição na execução real (inclui ligaduras e casas). ✅
+3. `expandForm` — forma → linha do tempo: 1ª casa quando a seção se repete em seguida, senão 2ª; anacruse não toca na repetição imediata. ✅
+4. `layoutCard` — modelo → primitivas de desenho por linha. (fase 1)
+5. `importScore` — MusicXML/MIDI → arranjo. (fase 2)
+
+## Perguntas em aberto
+
+- [ ] Medida do cartão de lira e quantos compassos precisam caber.
+- [ ] Acorde final da intro de Bocas Malditas: `7/4` ou `7/2`? (áudio soa Si + Mi)
+- [ ] Primeiro acorde da intro escrito `2/2` — qual a segunda opção? (áudio só Mi3)
+- [ ] Transposição do trompete com gravação do grupo.
+- [ ] Quantas vozes por arranjo.
+- [ ] Repertório: 2/4, 3/4, 4/4, 6/8 — algum outro?
+- [ ] Onde publicar o app.
