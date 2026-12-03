@@ -15,7 +15,7 @@ Hoje a fanfarra lê a tablatura em papel, muitas vezes recortado e preso no inst
 - A régua de tempos acima dos números mostra o ritmo sem mudar a forma como o grupo lê as notas.
 - Casas de 1ª e 2ª vez substituem os parênteses.
 - O player com destaque nota a nota revela erros de escrita.
-- Na intro, `a/b` não é acorde: significa "toque uma **ou** outra", geralmente a versão oitavada.
+- Na intro, `a/b` não é acorde nem escolha nota a nota: são duas linhas paralelas. Quem escolhe a 1ª segue nela até o fim do trecho.
 
 ## Decisões
 
@@ -40,7 +40,7 @@ Hoje a fanfarra lê a tablatura em papel, muitas vezes recortado e preso no inst
 | Pausa | Espaço vazio sob um ponto |
 | Seção / Forma | Blocos nomeados (Intro, A, B) e a ordem em que tocam |
 | Casa (1ª/2ª) | Final diferente de uma seção em cada repetição |
-| Alternativa `a/b` | Toque uma ou outra; a primeira é a principal |
+| Linhas alternativas `a/b` | Duas linhas paralelas no mesmo trecho: quem toca a 1ª segue na 1ª, quem toca a 2ª segue na 2ª (geralmente a mesma melodia oitavada). Todo grupo mostra as duas, mesmo iguais (`2/2`) |
 
 ## Regras dos instrumentos
 
@@ -80,7 +80,7 @@ Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 
 
 1. **Escrever uma nota:** posição → notas da posição → embocadura → duração. Atalhos 1–7, ↑↓, teclas de duração.
 2. **Validar o compasso:** compassos com problema ficam em vermelho e o cartão não exporta.
-3. **Alternativa de oitava** `a/b`.
+3. **Linhas alternativas** `a/b`: o trecho ganha uma 2ª linha; o player toca a linha escolhida; a validação avisa se alguma nota do trecho não traz as duas.
 4. **Várias vozes** empilhadas e alinhadas no tempo.
 5. **Ouvir:** tudo, seção, voz solo/mudo; metrônomo, andamento 50–100%, loop, destaque da nota; casas seguem a forma.
 6. **Imprimir o cartão** por voz e tamanho.

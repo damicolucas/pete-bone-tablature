@@ -42,7 +42,7 @@ describe('layoutCard – Bocas Malditas', () => {
   });
 
   it('a intro mostra as alternativas a/b', () => {
-    expect([...digits(lines[0]!), ...digits(lines[1]!)]).toEqual(['2', '2e1/6', '2e1/6', '6/1', '6/1', '7/4']);
+    expect([...digits(lines[0]!), ...digits(lines[1]!)]).toEqual(['2/2', '2e1/6', '2e1/6', '6/1', '6/1', '7/4']);
   });
 
   it('repetição: abre no A1, fecha na 1ª casa; barra final no fim do B', () => {

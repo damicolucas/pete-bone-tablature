@@ -81,7 +81,12 @@ export interface NoteEvent {
   /** Pode passar do fim do compasso (ligadura). */
   dur: Ticks;
   pitch: Pitch;
-  /** a/b: toque uma ou outra; `pitch` é a principal. */
+  /**
+   * Linhas alternativas (a/b): o trecho tem duas (ou mais) linhas paralelas e
+   * cada músico escolhe UMA e segue nela até o fim da seção. `pitch` é a
+   * linha 1; `alternatives[0]` é a linha 2, e assim por diante. Num trecho com
+   * linhas, toda nota traz todas as linhas, mesmo quando são iguais ("2/2").
+   */
   alternatives?: Pitch[];
   /** Override manual; senão é calculado por toFingering. */
   fingering?: Fingering;

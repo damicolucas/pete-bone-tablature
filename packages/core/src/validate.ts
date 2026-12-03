@@ -11,7 +11,8 @@ export type IssueCode =
   | 'non-positive-dur'
   | 'out-of-range'
   | 'overlap'
-  | 'fingering-mismatch';
+  | 'fingering-mismatch'
+  | 'alternative-lines';
 
 export interface Issue {
   code: IssueCode;
@@ -61,6 +62,33 @@ export function validateBars(arr: Arrangement): Issue[] {
         if (!c || c.concert !== n.pitch) {
           issues.push({ ...base, code: 'fingering-mismatch', severity: 'warning', message: `${r.label}: a posição escolhida à mão não produz ${noteName(n.pitch)}.` });
         }
+      }
+    }
+
+    // Linhas alternativas: numa seção, toda nota com a/b tem o mesmo número de linhas.
+    const linesBySection = new Map<string, Set<number>>();
+    for (const n of voice.notes) {
+      const r = bars.get(n.bar);
+      if (!r || !n.alternatives?.length) continue;
+      const set = linesBySection.get(r.sectionId) ?? new Set<number>();
+      set.add(n.alternatives.length + 1);
+      linesBySection.set(r.sectionId, set);
+    }
+    for (const n of voice.notes) {
+      const r = bars.get(n.bar);
+      const counts = r && linesBySection.get(r.sectionId);
+      if (!r || !counts) continue;
+      const mine = (n.alternatives?.length ?? 0) + 1;
+      if (counts.size > 1 || mine !== [...counts][0]) {
+        issues.push({
+          code: 'alternative-lines',
+          severity: 'warning',
+          voiceId: voice.id,
+          noteId: n.id,
+          barId: n.bar,
+          label: r.label,
+          message: `${r.label}: esta seção tem linhas alternativas (a/b), mas esta nota não traz todas. Escreva as duas, mesmo que iguais (ex.: 2/2).`,
+        });
       }
     }
 

@@ -28,15 +28,16 @@ const Q = 480; // semínima
 const E = 240; // colcheia
 
 // Intro: lenta, 6/4 (o metrônomo acentua a cada 6 cliques), ~52,5 bpm.
-// "a/b" = toque uma ou outra. O cartão original escreve "2/2" no primeiro
-// acorde (no áudio só soa Mi3) e "7/4" no último (no áudio soa Si2 + Mi3).
+// "a/b" = duas linhas paralelas: quem toca a 1ª segue na 1ª, quem toca a 2ª
+// segue na 2ª. "2/2" = as duas linhas começam no mesmo Mi3. O último grupo
+// está escrito "7/4" (Si2 / Re3), mas no áudio soa Si2 + Mi3 — a confirmar.
 const intro = [
   { id: 'intro-0', pickup: true, length: Q, meter: { beats: 6, unit: 4 }, tempoBpm: 52.5 },
   { id: 'intro-1' },
   { id: 'intro-2' },
   { id: 'intro-3' },
 ];
-put('intro-0', '0:1:Mi3', Q);
+put('intro-0', '0:1:Mi3/Mi3', Q);
 put('intro-1', '0:4:La2/Do3 5:1:La2/Do3', Q);
 put('intro-2', '0:4:Do3/Fa3 5:1:Do3/Fa3', Q);
 put('intro-3', '0:4:Si2/Re3', Q);

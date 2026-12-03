@@ -12,7 +12,8 @@ método de posições 1–7 + 5 embocaduras. Plano completo: `docs/plano.md`.
 - Tabelas de instrumentos só em `packages/core/src/instruments.ts`.
 - Trombone: tabela = som real + 12. Trompete: tabela = som real + 2.
 - Embocaduras: 1 sublinhado, 2 normal, 3 negrito, 4 contorno, 5 contorno + barra em cima.
-- `a/b` = alternativa (toque uma ou outra), nunca acorde. Acorde = duas vozes.
+- `a/b` = linhas alternativas paralelas: cada músico escolhe UMA linha e segue nela até o fim do trecho.
+  Nunca é acorde (acorde = duas vozes). Num trecho com linhas, toda nota traz todas ("2/2" quando iguais).
 - Fixture de referência: `packages/core/fixtures/bocas-malditas-trombone.json`, gerada por
   `packages/core/fixtures/src/build-bocas-malditas.mjs` (editar o script, não o JSON).
 - Interface, mensagens de erro e textos em português (pt-BR). Código e identificadores em inglês.

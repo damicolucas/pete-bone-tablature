@@ -190,7 +190,10 @@
           "bar": "intro-0",
           "start": 0,
           "dur": 480,
-          "pitch": 52
+          "pitch": 52,
+          "alternatives": [
+            52
+          ]
         },
         {
           "id": "n2",
