@@ -30,6 +30,8 @@ export interface Arrangement {
   /** Fanfarra/grupo dono do arranjo (vai no cabeçalho do cartão). */
   ensemble?: string;
   arranger?: string;
+  /** Entrada/contagem anotada no cabeçalho do cartão (ex.: "Ent: 3/4 - 5" na HONK). */
+  entry?: string;
   /** v1, v2... vai no rodapé do cartão. */
   version: number;
   /** Fórmula inicial da música. */
@@ -45,6 +47,8 @@ export interface Arrangement {
 export interface Section {
   id: string;
   name: string;
+  /** Frase da letra que fecha a seção, para o grupo se achar ("Chegou a turma do funil..."). */
+  cue?: string;
   bars: Bar[];
   /** Casas no fim da seção (1ª e 2ª vez). */
   endings?: Ending[];
