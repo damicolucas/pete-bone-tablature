@@ -212,4 +212,12 @@ describe('ritmo por toque', () => {
     other.voices[0]!.notes[0]!.pitch += 1;
     expect(adoptWithCadernoFingerings(turma, bone.id, other, other.voices[0]!.id)).toBeNull();
   });
+
+  it('junta vozes já com ritmo sem deixar "ritmo provisório" vazio', () => {
+    const a = draftArrangement(turmaBone).arrangement;
+    const b = draftArrangement({ ...turmaBone, instrument: 'trompete', voiceName: 'Trompete' }).arrangement;
+    delete a.rhythmPending;
+    delete b.rhythmPending;
+    expect(mergeDraftVoices(a, b).rhythmPending).toBeUndefined();
+  });
 });

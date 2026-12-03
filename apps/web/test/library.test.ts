@@ -36,3 +36,13 @@ describe('repertório', () => {
     expect(r.setlists.map((s) => [s.name, s.items.length])).toEqual([['HONK SP', 1], ['Carnaval', 0]]);
   });
 });
+
+describe('impressão da música', () => {
+  it('não muda depois de salvar e ler de novo', async () => {
+    const { songHash } = await import('../src/library');
+    const a = parseLibraryJson(JSON.stringify(turma)).songs[0]!;
+    const again = parseLibraryJson(JSON.stringify(JSON.parse(JSON.stringify(a)))).songs[0]!;
+    expect(songHash(again)).toBe(songHash(a));
+    expect(songHash({ ...a, title: 'Outra' })).not.toBe(songHash(a));
+  });
+});

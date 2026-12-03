@@ -256,6 +256,7 @@ export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrange
   v.notes = v.notes.map((n) => ({ ...n, bar: barMap.get(n.bar) ?? n.bar }));
   out.voices.push(v);
   for (const k of ['arranger', 'entry'] as const) if (!out[k] && other[k]) out[k] = other[k];
+  if (out.rhythmPending && !out.rhythmPending.length) delete out.rhythmPending;
   return out;
 }
 

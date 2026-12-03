@@ -14,6 +14,8 @@ export interface LibraryBundle {
   kind: 'pbtab-library';
   version: 1;
   name?: string;
+  /** Impressões (songHash) de versões anteriores de cada música: se a do aparelho for uma delas, pode atualizar. */
+  previous?: Record<string, string[]>;
   setlists: Setlist[];
   songs: unknown[];
 }
@@ -91,4 +93,15 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   const [x] = out.splice(from, 1);
   out.splice(Math.max(0, Math.min(out.length, to)), 0, x!);
   return out;
+}
+
+/** Impressão curta e estável de uma música (FNV-1a do JSON canônico). */
+export function songHash(a: Arrangement): string {
+  const text = stringifyArrangement(a);
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
 }
