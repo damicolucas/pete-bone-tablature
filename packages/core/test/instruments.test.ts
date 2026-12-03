@@ -78,7 +78,7 @@ const OFFICIAL = {
     ['F4', 'E4', 'Eb4', 'D4', 'Db4', 'C4', 'B3'],
     ['Bb4', 'A4', 'Ab4', 'G4', 'Gb4', '*F4', '*E4'],
     ['D5', 'Db5', 'C5', 'B4', '*Bb4', '*A4', '*Ab4'],
-    // 7ª posição na 5ª embocadura: o papel traz "Ab4" (repetido da linha de baixo?) — a confirmar
+    // 7ª posição na 5ª prateleira: o papel traz "Ab4" por engano; fica vazia (na 7ª só se usam as duas mais graves)
     ['F5', 'E5', 'Eb5', '*D5', '*Db5', '*C5', null],
   ],
 } as const;

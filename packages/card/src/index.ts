@@ -343,7 +343,7 @@ function legend(size: CardSize, y: number, h: number, pad: number, maxEmb: 5 | 6
     out += digit(x + ds * 0.3, cy + fs * 0.15, { position: 1, embouchure: e as 1 }, ds);
     x += ds * (e === 6 ? 0.8 : 0.62);
   }
-  out += text(x + fs * 0.2, cy, `emb. 1→${maxEmb}`, fs, { family: UI, fill: '#555' });
+  out += text(x + fs * 0.2, cy, `prat. 1→${maxEmb}`, fs, { family: UI, fill: '#555' });
   return out;
 }
 

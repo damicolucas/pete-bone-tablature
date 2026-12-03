@@ -180,7 +180,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
     setPos(null);
   };
 
-  // teclado: 1–7 posição, depois 1–5 embocadura (1–6 no trompete); q w e r t durações; espaço = pausa; setas; apagar; desfazer
+  // teclado: 1–7 posição, depois 1–5 prateleira (1–6 no trompete); q w e r t durações; espaço = pausa; setas; apagar; desfazer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -320,7 +320,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
             ))}
           </div>
           {pos !== null && (
-            <div className="pal-row embs" role="group" aria-label="Embocadura">
+            <div className="pal-row embs" role="group" aria-label="Prateleira">
               {embsFor(voice.instrument).map((e) => {
                 const c = cellAt({ position: pos, embouchure: e }, voice.instrument);
                 return (
@@ -352,8 +352,8 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
               <button onClick={() => commit(() => clearLines(song, voice.id, selectedNote.id))}>Tirar linhas a/b desta seção</button>
             )}
           </div>
-          {line > 1 && <p className="hint">2ª linha: selecione uma nota e escolha posição + embocadura. A seção inteira ganha a 2ª linha (igual à 1ª onde você não mudar).</p>}
-          <p className="hint">Teclado: 1–7 posição, depois 1–5 embocadura (1–6 no trompete) · Q W E R T durações · . pontua · espaço = pausa · ← → anda · Apagar · Ctrl+Z.</p>
+          {line > 1 && <p className="hint">2ª linha: selecione uma nota e escolha posição + prateleira. A seção inteira ganha a 2ª linha (igual à 1ª onde você não mudar).</p>}
+          <p className="hint">Teclado: 1–7 posição, depois 1–5 prateleira (1–6 no trompete) · Q W E R T durações · . pontua · espaço = pausa · ← → anda · Apagar · Ctrl+Z.</p>
           </details>
         </section>
       )}

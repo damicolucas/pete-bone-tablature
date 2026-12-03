@@ -59,7 +59,7 @@ function HowToRead() {
             ))}
           </span>
           <span>
-            <b>O jeito de escrever = embocadura</b> (a “prateleira” da tabela), do grave ao agudo: {EMB_LABEL.map((l, i) => `${i + 1} ${l}`).join(', ')}.
+            <b>O jeito de escrever = prateleira</b> (a embocadura), do grave ao agudo: {EMB_LABEL.map((l, i) => `${i + 1} ${l}`).join(', ')}.
           </span>
         </li>
         <li>
@@ -95,7 +95,7 @@ function PositionTable({ inst }: { inst: Instrument }) {
   return (
     <section className="panel">
       <h2>Tabela de posições</h2>
-      <p className="hint">Como a tabela da fanfarra: colunas = posições; linhas = embocaduras (prateleiras), a mais aguda em cima. Toque numa casa para ouvir. Casas tracejadas são as cinzas do papel (alternativas ou difíceis).</p>
+      <p className="hint">Como a tabela da fanfarra: colunas = posições; linhas = prateleiras, a mais aguda em cima. Toque numa casa para ouvir. Casas tracejadas são as cinzas do papel (alternativas ou difíceis).</p>
       <p className="hint">
         {inst === 'trompete'
           ? 'Os nomes são os que o trompetista lê (1ª posição = Dó, Sol, Dó, Mi, Sol, Dó). Num trompete em Si♭, o som que sai é um tom abaixo do nome — o app toca o som real.'
@@ -135,7 +135,7 @@ function Shelf({ e, cells, last, onPlay }: { e: number; cells: readonly Cell[]; 
         const c = cells.find((x) => x.position === p && x.embouchure === e);
         if (!c) return <span key={p} />;
         return (
-          <button key={p} className={`pt-cell${c.alt ? ' alt' : ''}${last === c ? ' on' : ''}`} onClick={() => onPlay(c)} aria-label={`Posição ${p}, embocadura ${e}: ${pitchClassName(c.written)}`}>
+          <button key={p} className={`pt-cell${c.alt ? ' alt' : ''}${last === c ? ' on' : ''}`} onClick={() => onPlay(c)} aria-label={`Posição ${p}, prateleira ${e}: ${pitchClassName(c.written)}`}>
             <Digit f={c} />
             <small>{pitchClassName(c.written)}</small>
             <small className="en">{letterName(c.written)}</small>
@@ -237,7 +237,7 @@ function Quiz({ inst }: { inst: Instrument }) {
         </p>
         <label className="check">
           <input id="quiz-easy" type="checkbox" checked={easy} onChange={(e) => (setEasy(e.target.checked), next(e.target.checked))} />
-          Só embocaduras 1 e 2
+          Só prateleiras 1 e 2
         </label>
       </div>
       <div className="quiz-choices">
@@ -249,7 +249,7 @@ function Quiz({ inst }: { inst: Instrument }) {
       </div>
       {picked && (
         <p className={right(picked) ? 'ok' : 'error'} role="status">
-          {right(picked) ? 'Isso!' : 'Quase.'} {pitchClassName(q.answer.written)} = posição {q.answer.position}, embocadura {q.answer.embouchure} ({EMB_LABEL[q.answer.embouchure - 1]}).
+          {right(picked) ? 'Isso!' : 'Quase.'} {pitchClassName(q.answer.written)} = posição {q.answer.position}, prateleira {q.answer.embouchure} ({EMB_LABEL[q.answer.embouchure - 1]}).
         </p>
       )}
       <div className="row">

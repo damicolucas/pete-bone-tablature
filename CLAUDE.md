@@ -1,7 +1,7 @@
 # Tablatura Pete Bone
 
 PWA para criar, ouvir e imprimir tablaturas de fanfarra (trompete/trombone) no
-método de posições 1–7 + 5 embocaduras. Plano completo: `docs/plano.md`.
+método de posições 1–7 + prateleiras (embocaduras) 1–5 (1–6 no trompete). Na interface, sempre "prateleira". Plano completo: `docs/plano.md`.
 
 ## Regras
 
