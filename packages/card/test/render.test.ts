@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs';
+import { layoutCard, parseArrangement } from '@pbtab/core';
+import { describe, expect, it } from 'vitest';
+import { LYRE_CARD, renderCardSvg, renderSheetSvg } from '../src';
+
+const arr = parseArrangement(readFileSync(new URL('../../core/fixtures/bocas-malditas-trombone.json', import.meta.url), 'utf8'));
+const card = layoutCard(arr, 'trombone-1');
+
+describe('cartão de lira', () => {
+  it('tem 7,07 × 10 cm (A4 em escala)', () => {
+    expect(LYRE_CARD.widthMm).toBeCloseTo(70.71, 1);
+    const { svg } = renderCardSvg(card);
+    expect(svg).toMatch(/width="70.71mm" height="100mm"/);
+  });
+
+  it('Bocas Malditas cabe legível', () => {
+    const r = renderCardSvg(card);
+    expect(r.fits).toBe(true);
+    expect(r.noteMm).toBeGreaterThan(2.6);
+  });
+
+  it('desenha as embocaduras: sublinhado (1), negrito (3)', () => {
+    const { svg } = renderCardSvg(card);
+    expect(svg).toContain('font-weight="800"');
+    expect(svg).toMatch(/<line [^>]*stroke-width="[\d.]+"\/>/);
+  });
+
+  it('folha A4 leva 4 cartões', () => {
+    const r = renderSheetSvg([card, card, card, card, card]);
+    expect(r.pages).toBe(2);
+    expect(r.svg.match(/<svg /g)).toHaveLength(2);
+  });
+});

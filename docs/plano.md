@@ -64,7 +64,7 @@ Tabelas em `packages/core/src/instruments.ts` (células cinzas = alternativas).
 | Fórmula pequena acima | Compasso onde a fórmula muda |
 | Barra dupla | Fim |
 
-Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 4/4, 3 em 6/8. Coluna de anacruse reservada em todas as linhas. Seção não quebra no meio da linha. Tamanhos: A4, meio A4, cartão de lira (medida a confirmar). Todas as vozes compartilham numeração e layout.
+Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 4/4, 3 em 6/8, 2 em 6/4. Coluna de anacruse reservada em todas as linhas. Seção não quebra no meio da linha. Tamanho padrão: cartão de lira = A4 em pé reduzido a 10 cm de altura (70,7 × 100 mm); 4 cartões por folha A4 com marcas de corte. A4 e meio A4 inteiros continuam como opção. Todas as vozes compartilham numeração e layout.
 
 ## Fases
 
@@ -87,6 +87,7 @@ Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 
 7. **Compartilhar** `.pbtab.json` ou link.
 8. **Biblioteca local** (IndexedDB), offline como PWA.
 9. **Fórmula de compasso:** escolher ao criar e trocar a partir de qualquer compasso; notas que não couberem são apontadas, não apagadas.
+10. **Repertório (ordem das músicas):** listas com nome (ex.: "Bloco 2027"), reorganizadas arrastando; uma música pode estar em várias listas; imprime os cartões de uma voz de todo o repertório, na ordem e numerados, 4 por folha A4; compartilhado como arquivo (`Setlist { id, name, items: { arrangementId }[] }`).
 
 ## Arquitetura
 
@@ -110,12 +111,12 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 1. `toFingering` — Viterbi na voz inteira: custo = distância de posição + mudança de embocadura + penalidade de célula cinza; `fingering` manual é restrição fixa. ✅
 2. `validateBars` — compasso a compasso contra a fórmula daquele compasso; sobreposição na execução real (inclui ligaduras e casas). ✅
 3. `expandForm` — forma → linha do tempo: 1ª casa quando a seção se repete em seguida, senão 2ª; anacruse não toca na repetição imediata. ✅
-4. `layoutCard` — modelo → primitivas de desenho por linha. (fase 1)
+4. `layoutCard` — modelo → primitivas de desenho por linha (régua, números, traços, barras, casas, anacruse, continuação de ligadura). ✅ Desenho em SVG em `packages/card` (`renderCardSvg`, `renderSheetSvg`). ✅
 5. `importScore` — MusicXML/MIDI → arranjo. (fase 2)
 
 ## Perguntas em aberto
 
-- [ ] Medida do cartão de lira e quantos compassos precisam caber.
+- [x] Medida do cartão de lira: 70,7 × 100 mm (A4 em escala). Falta testar impresso no ensaio.
 - [ ] Acorde final da intro de Bocas Malditas: `7/4` ou `7/2`? (áudio soa Si + Mi)
 - [ ] Primeiro acorde da intro escrito `2/2` — qual a segunda opção? (áudio só Mi3)
 - [ ] Transposição do trompete com gravação do grupo.

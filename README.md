@@ -9,7 +9,7 @@ App para criar, ouvir e imprimir tablaturas de fanfarra no método de posições
 | Fase | Situação |
 | --- | --- |
 | 0 – Fundação (`packages/core`) | ✅ modelo por compasso, tabelas, escolha de posição, validação, forma |
-| 1 – MVP (editor, player, cartão) | próxima |
+| 1 – MVP | 🟡 cartão de lira em SVG (`packages/card`) pronto; próximos: app web, player, editor, repertório |
 
 ## Desenvolvimento
 
