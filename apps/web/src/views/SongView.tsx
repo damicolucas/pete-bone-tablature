@@ -1,0 +1,227 @@
+import { A4, LYRE_CARD, renderCardSvg, renderSheetSvg } from '@pbtab/card';
+import { layoutCard, lineCount, splitBySections, validateBars, type Arrangement, type ImportResult } from '@pbtab/core';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { downloadArrangement } from '../library';
+import type { Library } from '../store';
+import { Field } from '../ui';
+import { formOptions, usePlayer } from '../usePlayer';
+import { EditorView } from './EditorView';
+
+type Tab = 'card' | 'sheet' | 'edit';
+type Size = 'lyre' | 'a4';
+
+export interface SongViewProps {
+  song: Arrangement;
+  startInEditor?: boolean;
+  lib: Library;
+  report: (ImportResult & { file: string }) | null;
+  onOpen: (id: string) => void;
+  onPrint: (songIds: string[], voiceName: string, size: Size) => void;
+  onShare: (song: Arrangement) => void;
+}
+
+export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, onShare }: SongViewProps) {
+  const [tab, setTab] = useState<Tab>(startInEditor ? 'edit' : 'card');
+  const [voiceId, setVoiceId] = useState(song.voices[0]!.id);
+  const voice = song.voices.find((v) => v.id === voiceId) ?? song.voices[0]!;
+  const [line, setLine] = useState(1);
+  const [tempoPct, setTempoPct] = useState(100);
+  const [metronome, setMetronome] = useState(true);
+  const [allVoices, setAllVoices] = useState(false);
+  const [part, setPart] = useState('all');
+  const [copies, setCopies] = useState(4);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const { playing, play, stop } = usePlayer(cardRef);
+
+  useEffect(() => {
+    stop();
+    setVoiceId((id) => (song.voices.some((v) => v.id === id) ? id : song.voices[0]!.id));
+  }, [song.id, song.voices, stop]);
+
+  const layout = useMemo(() => layoutCard(song, voice.id), [song, voice.id]);
+  const lyre = useMemo(() => renderCardSvg(layout, LYRE_CARD), [layout]);
+  const [size, setSize] = useState<Size>(() => (lyre.fits ? 'lyre' : 'a4'));
+  useEffect(() => setSize(renderCardSvg(layoutCard(song, song.voices[0]!.id), LYRE_CARD).fits ? 'lyre' : 'a4'), [song.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const card = size === 'lyre' ? lyre : renderCardSvg(layout, A4);
+  const sheet = useMemo(() => (tab === 'sheet' ? (size === 'a4' ? { svg: card.svg } : renderSheetSvg(Array(copies).fill(layout))) : null), [tab, copies, layout, size, card.svg]);
+  const issues = useMemo(() => validateBars(song), [song]);
+  const lines = lineCount(voice);
+  const parts = useMemo(() => formOptions(song), [song]);
+  const sec = layout.blocks.find((b) => b.kind === 'section' && b.name !== 'Intro');
+  const bpm = sec && sec.kind === 'section' ? Math.round((sec.tempoBpm * tempoPct) / 100) : null;
+
+  const start = () => play(song, voice, { tempoPct, metronome, line, formIndexes: part === 'all' ? [] : [Number(part)], voices: allVoices ? song.voices : undefined });
+  const split = () => {
+    stop();
+    const pieces = splitBySections(song);
+    lib.upsertMany(pieces);
+    lib.remove(song.id);
+    onOpen(pieces[0]!.id);
+  };
+
+  return (
+    <div className="song">
+      <header className="song-head">
+        <div>
+          <h1>{song.title}</h1>
+          <p className="hint">
+            {[song.ensemble, song.arranger && `Arranjo: ${song.arranger}`, `v${song.version}`].filter(Boolean).join(' · ')} · {song.voices.length} voz{song.voices.length > 1 ? 'es' : ''}
+          </p>
+        </div>
+        <nav className="tabs" aria-label="Modo">
+          <button className={tab === 'card' ? 'on' : ''} onClick={() => setTab('card')}>
+            Cartão
+          </button>
+          <button className={tab === 'sheet' ? 'on' : ''} onClick={() => setTab('sheet')}>
+            Folha
+          </button>
+          <button className={tab === 'edit' ? 'on' : ''} onClick={() => (stop(), setTab('edit'))}>
+            Editar
+          </button>
+        </nav>
+      </header>
+
+      {tab === 'edit' ? (
+        <EditorView song={song} onChange={lib.upsert} />
+      ) : (
+        <>
+          <section className="player" aria-label="Tocar">
+            <div className="row">
+              <button id="play" className={`primary ${playing ? 'stop' : ''}`} onClick={playing ? stop : start}>
+                {playing ? '■ Parar' : '▶ Tocar'}
+              </button>
+              <Field label="Voz" grow>
+                <select id="voice" value={voice.id} onChange={(e) => (stop(), setVoiceId(e.target.value))}>
+                  {song.voices.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Trecho" grow>
+                <select id="part" value={part} onChange={(e) => setPart(e.target.value)}>
+                  <option value="all">Música inteira</option>
+                  {parts.map((p) => (
+                    <option key={p.index} value={p.index}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <div className="row">
+              <Field label={`Andamento ${tempoPct}%${bpm ? ` · ${bpm} bpm` : ''}`} grow>
+                <input id="tempo" type="range" min={50} max={100} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} />
+              </Field>
+              <label className="check">
+                <input id="metro" type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} />
+                Metrônomo
+              </label>
+              {song.voices.length > 1 && (
+                <label className="check">
+                  <input id="allv" type="checkbox" checked={allVoices} onChange={(e) => setAllVoices(e.target.checked)} />
+                  Todas as vozes
+                </label>
+              )}
+              {lines > 1 && (
+                <Field label="Linha a/b">
+                  <select id="line" value={line} onChange={(e) => setLine(Number(e.target.value))}>
+                    {Array.from({ length: lines }, (_, i) => (
+                      <option key={i} value={i + 1}>
+                        {i + 1}ª linha
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
+            </div>
+            <p className="hint">Mudanças no andamento e no metrônomo valem a partir do próximo ▶.</p>
+          </section>
+
+          <div className="row sizes" role="group" aria-label="Tamanho">
+            <button className={size === 'lyre' ? 'on' : ''} onClick={() => setSize('lyre')}>
+              Cartão de lira
+            </button>
+            <button className={size === 'a4' ? 'on' : ''} onClick={() => setSize('a4')}>
+              A4 inteiro
+            </button>
+            <button onClick={() => onPrint([song.id], voice.name, size)}>Imprimir</button>
+          </div>
+          {size === 'lyre' && !lyre.fits && <p className="warn">Não cabe legível no cartão de lira (números com menos de 2,6 mm). Use A4 inteiro ou divida em partes.</p>}
+
+          {tab === 'card' ? (
+            <section className="stage">
+              <div className="card" ref={cardRef} dangerouslySetInnerHTML={{ __html: card.svg }} />
+              <p className="meta">
+                {size === 'a4' ? 'A4 inteiro' : `Cartão de lira ${LYRE_CARD.widthMm.toFixed(1).replace('.', ',')} × 10 cm`} · números com {card.noteMm.toFixed(1).replace('.', ',')} mm
+              </p>
+            </section>
+          ) : (
+            <section className="stage">
+              <div className="row" hidden={size === 'a4'}>
+                <Field label="Cópias por folha">
+                  <select id="copies" value={copies} onChange={(e) => setCopies(Number(e.target.value))}>
+                    {[1, 2, 3, 4].map((n) => (
+                      <option key={n} value={n}>
+                        {n}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              </div>
+              <div className="sheet" dangerouslySetInnerHTML={{ __html: sheet?.svg ?? '' }} />
+            </section>
+          )}
+
+          {report && report.arrangement.id === song.id && (
+            <section className="panel">
+              <h2>Partitura importada</h2>
+              <p className="hint">
+                {report.file}: {report.summary.bars} compassos, {report.summary.notes} notas.{' '}
+                {report.summary.voices?.length ? `Vozes: ${report.summary.voices.join(', ')}.` : `${report.summary.instrument}${report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela)' : ''}.`} Seções:{' '}
+                {report.summary.sections.join(', ')}.
+              </p>
+              {song.sections.length > 1 && (
+                <div className="row">
+                  <button onClick={split}>Dividir em {song.sections.length} músicas (uma por seção)</button>
+                  <span className="hint">Use quando o arquivo traz várias músicas, como um medley.</span>
+                </div>
+              )}
+              {report.issues.length === 0 ? (
+                <p className="ok">Todos os compassos fecharam. Confira as notas com a partitura antes de imprimir.</p>
+              ) : (
+                <ul className="issues">
+                  {report.issues.map((i, k) => (
+                    <li key={k} className="warning">
+                      {i.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
+
+          <section className="panel">
+            <h2>Conferência</h2>
+            {issues.length === 0 ? (
+              <p className="ok">Tudo certo: todos os compassos fecham e as notas estão na extensão.</p>
+            ) : (
+              <ul className="issues">
+                {issues.map((i, k) => (
+                  <li key={k} className={i.severity}>
+                    {i.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="row">
+              <button onClick={() => downloadArrangement(song)}>Exportar .pbtab.json</button>
+              <button onClick={() => onShare(song)}>Copiar link para compartilhar</button>
+            </div>
+          </section>
+        </>
+      )}
+    </div>
+  );
+}

@@ -104,7 +104,9 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
   const nSecs = card.blocks.filter((b) => b.kind === 'section').length;
   // linha = 1, cabeçalho de seção = 0,45 linha
   const lineH = Math.min(size.heightMm * 0.11, avail / (nLines + 0.45 * nSecs));
-  const f: Frame = { pad, w, lineH, secH: lineH * 0.45, note: lineH * 0.5 };
+  // o número não pode ser mais largo que a casa de uma colcheia na linha mais apertada
+  const eighthMm = Math.min(...card.blocks.filter((b): b is CardLine => b.kind === 'line').map((l) => (240 * w) / l.width), Infinity);
+  const f: Frame = { pad, w, lineH, secH: lineH * 0.45, note: Math.min(lineH * 0.5, eighthMm * 1.6) };
 
   let out = `<rect x="0" y="0" width="${r2(size.widthMm)}" height="${size.heightMm}" fill="#fff" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
