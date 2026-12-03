@@ -117,8 +117,8 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 ## Perguntas em aberto
 
 - [x] Medida do cartão de lira: 70,7 × 100 mm (A4 em escala). Falta testar impresso no ensaio.
-- [ ] Acorde final da intro de Bocas Malditas: `7/4` ou `7/2`? (áudio soa Si + Mi)
-- [ ] Primeiro acorde da intro escrito `2/2` — qual a segunda opção? (áudio só Mi3)
+- [ ] Bocas Malditas: a referência é o cartão HONK SP. O que significa "Ent: 3/4 - 5" no cabeçalho?
+- [ ] Ritmo da HONK conferido só com o áudio da v1: confirmar no ensaio a intro e o fim do A.
 - [ ] Transposição do trompete com gravação do grupo.
 - [ ] Quantas vozes por arranjo.
 - [ ] Repertório: 2/4, 3/4, 4/4, 6/8 — algum outro?

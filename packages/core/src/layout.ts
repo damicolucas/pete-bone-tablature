@@ -155,6 +155,19 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
         }
       }
 
+      // nota do último compasso do corpo que segura para dentro de uma casa desenhada em outra linha
+      const lastBody = body.at(-1);
+      for (const e of [e1, e2]) {
+        const firstEnding = e?.bars[0];
+        const p = placed.find((x) => x.bar === firstEnding);
+        if (!e || !p || !lastBody || (e === e1 && rows.at(-1 - (e2 ? 1 : 0)) === row && row.includes(lastBody))) continue;
+        const bodyLen = resolved.get(lastBody.id)!.length;
+        for (const n of notesByBar.get(lastBody.id) ?? []) {
+          const over = n.start + n.dur - bodyLen;
+          if (over > 0) items.push({ kind: 'hold', x0: p.x0, x1: Math.min(p.x0 + over, lineWidth), noteId: n.id });
+        }
+      }
+
       if (carry) {
         const end = Math.min(pickupWidth + carry.remaining, lineWidth);
         items.push({ kind: 'hold', x0: pickupWidth, x1: end, noteId: carry.noteId });

@@ -4,7 +4,7 @@
   "title": "Bocas Malditas",
   "artist": "Turma do Funil",
   "arranger": "Lila Pastore",
-  "version": 2,
+  "version": 3,
   "meter": {
     "beats": 2,
     "unit": 4
@@ -91,15 +91,15 @@
         },
         {
           "id": "A-14"
+        },
+        {
+          "id": "A-15"
         }
       ],
       "endings": [
         {
           "number": 1,
           "bars": [
-            {
-              "id": "A-15a"
-            },
             {
               "id": "A-16a"
             }
@@ -108,9 +108,6 @@
         {
           "number": 2,
           "bars": [
-            {
-              "id": "A-15b"
-            },
             {
               "id": "A-16b"
             }
@@ -190,60 +187,42 @@
           "bar": "intro-0",
           "start": 0,
           "dur": 480,
-          "pitch": 52,
-          "alternatives": [
-            52
-          ]
+          "pitch": 52
         },
         {
           "id": "n2",
           "bar": "intro-1",
           "start": 0,
           "dur": 1920,
-          "pitch": 45,
-          "alternatives": [
-            48
-          ]
+          "pitch": 52
         },
         {
           "id": "n3",
           "bar": "intro-1",
           "start": 2400,
           "dur": 480,
-          "pitch": 45,
-          "alternatives": [
-            48
-          ]
+          "pitch": 52
         },
         {
           "id": "n4",
           "bar": "intro-2",
           "start": 0,
           "dur": 1920,
-          "pitch": 48,
-          "alternatives": [
-            53
-          ]
+          "pitch": 53
         },
         {
           "id": "n5",
           "bar": "intro-2",
           "start": 2400,
           "dur": 480,
-          "pitch": 48,
-          "alternatives": [
-            53
-          ]
+          "pitch": 53
         },
         {
           "id": "n6",
           "bar": "intro-3",
           "start": 0,
           "dur": 1920,
-          "pitch": 47,
-          "alternatives": [
-            50
-          ]
+          "pitch": 52
         },
         {
           "id": "n7",
@@ -534,17 +513,17 @@
         },
         {
           "id": "n48",
-          "bar": "A-15a",
+          "bar": "A-15",
           "start": 0,
           "dur": 240,
           "pitch": 52
         },
         {
           "id": "n49",
-          "bar": "A-16a",
+          "bar": "A-15",
           "start": 240,
-          "dur": 240,
-          "pitch": 45
+          "dur": 1200,
+          "pitch": 50
         },
         {
           "id": "n50",
@@ -555,202 +534,188 @@
         },
         {
           "id": "n51",
-          "bar": "A-15b",
-          "start": 0,
-          "dur": 240,
-          "pitch": 52
-        },
-        {
-          "id": "n52",
-          "bar": "A-15b",
-          "start": 240,
-          "dur": 1200,
-          "pitch": 50
-        },
-        {
-          "id": "n53",
           "bar": "A-16b",
           "start": 480,
           "dur": 960,
           "pitch": 53
         },
         {
-          "id": "n54",
+          "id": "n52",
           "bar": "B-1",
           "start": 480,
           "dur": 480,
           "pitch": 49
         },
         {
-          "id": "n55",
+          "id": "n53",
           "bar": "B-2",
           "start": 0,
           "dur": 1200,
           "pitch": 49
         },
         {
-          "id": "n56",
+          "id": "n54",
           "bar": "B-3",
           "start": 240,
           "dur": 240,
           "pitch": 49
         },
         {
-          "id": "n57",
+          "id": "n55",
           "bar": "B-3",
           "start": 480,
           "dur": 240,
           "pitch": 50
         },
         {
-          "id": "n58",
+          "id": "n56",
           "bar": "B-3",
           "start": 720,
           "dur": 480,
           "pitch": 52
         },
         {
-          "id": "n59",
+          "id": "n57",
           "bar": "B-4",
           "start": 240,
           "dur": 240,
           "pitch": 53
         },
         {
-          "id": "n60",
+          "id": "n58",
           "bar": "B-4",
           "start": 720,
           "dur": 240,
           "pitch": 53
         },
         {
-          "id": "n61",
+          "id": "n59",
           "bar": "B-5",
           "start": 0,
           "dur": 960,
           "pitch": 48
         },
         {
-          "id": "n62",
+          "id": "n60",
           "bar": "B-6",
           "start": 0,
           "dur": 960,
           "pitch": 48
         },
         {
-          "id": "n63",
+          "id": "n61",
           "bar": "B-7",
           "start": 0,
           "dur": 960,
-          "pitch": 49
+          "pitch": 46
         },
         {
-          "id": "n64",
+          "id": "n62",
           "bar": "B-8",
           "start": 0,
           "dur": 960,
           "pitch": 50
         },
         {
-          "id": "n65",
+          "id": "n63",
           "bar": "B-9",
+          "start": 240,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n64",
+          "bar": "B-9",
+          "start": 720,
+          "dur": 240,
+          "pitch": 50
+        },
+        {
+          "id": "n65",
+          "bar": "B-10",
           "start": 240,
           "dur": 240,
           "pitch": 50
         },
         {
           "id": "n66",
-          "bar": "B-9",
+          "bar": "B-10",
           "start": 720,
           "dur": 240,
           "pitch": 50
         },
         {
           "id": "n67",
-          "bar": "B-10",
-          "start": 240,
-          "dur": 240,
-          "pitch": 50
-        },
-        {
-          "id": "n68",
-          "bar": "B-10",
-          "start": 720,
-          "dur": 240,
-          "pitch": 50
-        },
-        {
-          "id": "n69",
           "bar": "B-11",
           "start": 0,
           "dur": 240,
           "pitch": 53
         },
         {
-          "id": "n70",
+          "id": "n68",
           "bar": "B-11",
           "start": 240,
           "dur": 240,
           "pitch": 52
         },
         {
-          "id": "n71",
+          "id": "n69",
           "bar": "B-11",
           "start": 480,
           "dur": 240,
           "pitch": 50
         },
         {
-          "id": "n72",
+          "id": "n70",
           "bar": "B-11",
           "start": 720,
           "dur": 240,
           "pitch": 53
         },
         {
-          "id": "n73",
+          "id": "n71",
           "bar": "B-12",
           "start": 0,
           "dur": 720,
           "pitch": 50
         },
         {
-          "id": "n74",
+          "id": "n72",
           "bar": "B-12",
           "start": 720,
           "dur": 240,
           "pitch": 50
         },
         {
-          "id": "n75",
+          "id": "n73",
           "bar": "B-13",
           "start": 0,
           "dur": 480,
           "pitch": 45
         },
         {
-          "id": "n76",
+          "id": "n74",
           "bar": "B-13",
           "start": 480,
           "dur": 480,
           "pitch": 47
         },
         {
-          "id": "n77",
+          "id": "n75",
           "bar": "B-14",
           "start": 0,
           "dur": 480,
           "pitch": 49
         },
         {
-          "id": "n78",
+          "id": "n76",
           "bar": "B-14",
           "start": 480,
           "dur": 480,
           "pitch": 52
         },
         {
-          "id": "n79",
+          "id": "n77",
           "bar": "B-15",
           "start": 0,
           "dur": 960,

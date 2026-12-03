@@ -21,7 +21,7 @@ describe('layoutCard – Bocas Malditas', () => {
   it('quebra em linhas: intro 2, A 5 (com 2ª casa embaixo da 1ª), B 4', () => {
     expect(lines).toHaveLength(11);
     const nums = lines.map((l) => of(l, 'barNumber').map((b) => b.label).join(','));
-    expect(nums).toEqual(['1,2', '3', '1,2,3,4', '5,6,7,8', '9,10,11,12', '13,14,15,16', '15,16', '1,2,3,4', '5,6,7,8', '9,10,11,12', '13,14,15']);
+    expect(nums).toEqual(['1,2', '3', '1,2,3,4', '5,6,7,8', '9,10,11,12', '13,14,15,16', '16', '1,2,3,4', '5,6,7,8', '9,10,11,12', '13,14,15']);
   });
 
   it('a 2ª casa fica alinhada sob a 1ª', () => {
@@ -41,8 +41,15 @@ describe('layoutCard – Bocas Malditas', () => {
     expect(digits(lines[2]!).join(' ')).toBe('2e1 4 1 2 4 2 4e3 1 1 1 2 4');
   });
 
-  it('a intro mostra as alternativas a/b', () => {
-    expect([...digits(lines[0]!), ...digits(lines[1]!)]).toEqual(['2/2', '2e1/6', '2e1/6', '6/1', '6/1', '7/4']);
+  it('a intro é uma linha só, como na HONK: 2-2 … 2-1 … 1-2', () => {
+    expect([...digits(lines[0]!), ...digits(lines[1]!)]).toEqual(['2', '2', '2', '1', '1', '2']);
+  });
+
+  it('o Ré do A15 segura também na 2ª casa, desenhada na linha de baixo', () => {
+    const second = lines[6]!;
+    const bracket = of(second, 'bracket')[0]!;
+    const cont = of(second, 'hold').find((h) => h.x0 === bracket.x0)!;
+    expect(cont.x1 - cont.x0).toBe(480);
   });
 
   it('repetição: abre no A1, fecha na 1ª casa; barra final no fim do B', () => {
