@@ -8,6 +8,8 @@ export interface PlayOptions {
   line: number;
   /** Tocar só estes itens da forma (índices); vazio = tudo. */
   formIndexes?: number[];
+  /** Vozes a tocar junto (para ouvir harmonia). Padrão: só a voz escolhida. */
+  voices?: Voice[];
 }
 
 interface Highlight {
@@ -19,13 +21,145 @@ interface Highlight {
 const hz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 /**
- * Player simples com Web Audio: sintetiza um metal (dente de serra filtrado),
- * metrônomo e contagem de um compasso. Avisa quais notas estão soando para o
- * cartão destacar.
+ * Espectro de metal: harmônicos fortes até o 4º–6º e queda suave depois.
+ * O oscilador com PeriodicWave já é limitado em banda pelo navegador (sem chiado
+ * nas notas agudas), ao contrário de somar dente de serra + onda quadrada.
  */
+const SPECTRUM: Record<Instrument, number[]> = {
+  trombone: [0, 1, 0.82, 0.62, 0.5, 0.36, 0.26, 0.18, 0.12, 0.08, 0.05, 0.035, 0.025],
+  trompete: [0, 1, 0.7, 0.62, 0.5, 0.42, 0.3, 0.22, 0.16, 0.11, 0.08, 0.05, 0.035, 0.025],
+};
+
+/** Monta a cadeia de saída: voz → barramento → filtro de corte de agudos → limitador → destino. */
+export function createOutput(ctx: BaseAudioContext, destination: AudioNode) {
+  const music = ctx.createGain();
+  music.gain.value = 0.75;
+  const tone = ctx.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = 6500;
+  tone.Q.value = 0.5;
+  const limiter = ctx.createDynamicsCompressor();
+  // limitador suave: só segura picos, não "bombeia" o volume
+  limiter.threshold.value = -6;
+  limiter.knee.value = 4;
+  limiter.ratio.value = 8;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.12;
+  music.connect(tone).connect(limiter).connect(destination);
+  const clicks = ctx.createGain();
+  clicks.gain.value = 0.35;
+  clicks.connect(destination);
+  return { music, clicks, nodes: [music, tone, limiter, clicks] as AudioNode[] };
+}
+
+const waves = new WeakMap<BaseAudioContext, Map<Instrument, PeriodicWave>>();
+function waveFor(ctx: BaseAudioContext, instrument: Instrument): PeriodicWave {
+  let m = waves.get(ctx);
+  if (!m) waves.set(ctx, (m = new Map()));
+  let w = m.get(instrument);
+  if (!w) {
+    const amp = SPECTRUM[instrument];
+    w = ctx.createPeriodicWave(new Float32Array(amp.length), Float32Array.from(amp), { disableNormalization: false });
+    m.set(instrument, w);
+  }
+  return w;
+}
+
+/** Uma nota de metal: ataque suave com "brilho" do filtro, vibrato leve nas notas longas, soltura sem estalo. */
+export function brassNote(ctx: BaseAudioContext, out: AudioNode, instrument: Instrument, midi: number, t: number, d: number, level = 0.32) {
+  const f = hz(midi);
+  const osc = ctx.createOscillator();
+  osc.setPeriodicWave(waveFor(ctx, instrument));
+  osc.frequency.setValueAtTime(f, t);
+  const flt = ctx.createBiquadFilter();
+  flt.type = 'lowpass';
+  flt.Q.value = 0.6;
+  const bright = instrument === 'trompete' ? 7 : 5;
+  flt.frequency.setValueAtTime(f * 1.8, t);
+  flt.frequency.setTargetAtTime(f * bright, t, 0.025);
+  flt.frequency.setTargetAtTime(f * (bright - 1.5), t + 0.09, 0.12);
+  const amp = ctx.createGain();
+  const release = Math.min(0.06, d * 0.3);
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.setTargetAtTime(level, t, 0.012);
+  amp.gain.setTargetAtTime(level * 0.82, t + 0.06, 0.08);
+  amp.gain.setTargetAtTime(0, t + d - release, release / 3);
+  // vibrato discreto depois de 0,3 s
+  if (d > 0.45) {
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = 5.2;
+    depth.gain.setValueAtTime(0, t);
+    depth.gain.setTargetAtTime(f * 0.004, t + 0.3, 0.15);
+    lfo.connect(depth).connect(osc.frequency);
+    lfo.start(t);
+    lfo.stop(t + d + 0.3);
+  }
+  osc.connect(flt).connect(amp).connect(out);
+  osc.start(t);
+  osc.stop(t + d + 0.3);
+}
+
+/** Clique do metrônomo: senoide curta com queda exponencial (sem ruído). */
+export function tick(ctx: BaseAudioContext, out: AudioNode, t: number, accent: boolean) {
+  const o = ctx.createOscillator();
+  const g = ctx.createGain();
+  o.frequency.value = accent ? 1500 : 1000;
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(accent ? 0.5 : 0.32, t + 0.003);
+  g.gain.setTargetAtTime(0, t + 0.004, 0.012);
+  o.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + 0.12);
+}
+
+/**
+ * Agenda a execução num contexto de áudio (tela ou offline). Devolve os
+ * destaques (quando cada nota soa) e o fim.
+ */
+export function schedule(ctx: BaseAudioContext, out: { music: AudioNode; clicks: AudioNode }, arr: Arrangement, voice: Voice, opts: PlayOptions, startAt: number) {
+  const scale = 100 / opts.tempoPct;
+  const all = expandForm(arr);
+  const played = opts.formIndexes?.length ? all.filter((b) => opts.formIndexes!.includes(b.formIndex)) : all;
+  const highlights: Highlight[] = [];
+  if (!played.length) return { highlights, endAt: startAt };
+  const first = played.find((b) => !b.bar.pickup) ?? played[0]!;
+  const pulse = pulses(first.meter);
+  const pulseSec = (pulse.ticks / PPQ) * (60 / first.tempoBpm) * scale;
+  const pickupSec = played[0]!.bar.pickup ? played[0]!.durSec * scale : 0;
+  const countIn = pulse.count * pulseSec;
+  const t0 = startAt + countIn - pickupSec;
+  const base = played[0]!.startSec;
+  const at = (sec: number) => t0 + (sec - base) * scale;
+
+  for (let k = 0; k < pulse.count; k++) tick(ctx, out.clicks, t0 + pickupSec - countIn + k * pulseSec, k === 0);
+  if (opts.metronome) {
+    for (const b of played) {
+      if (b.bar.pickup) continue;
+      const p = pulses(b.meter);
+      const ps = (p.ticks / PPQ) * (60 / b.tempoBpm);
+      for (let k = 0; k < p.count; k++) tick(ctx, out.clicks, at(b.startSec + k * ps), k === 0);
+    }
+  }
+
+  const voices = opts.voices?.length ? opts.voices : [voice];
+  const level = 0.32 / Math.sqrt(voices.length);
+  for (const v of voices) {
+    for (const n of expandNotes(arr, voiceOnLine(v, opts.line), played)) {
+      const s = at(n.startSec);
+      const d = (n.endSec - n.startSec) * scale;
+      brassNote(ctx, out.music, v.instrument, n.note.pitch, s, d * 0.96, level);
+      if (v.id === voice.id) highlights.push({ t0: s, t1: s + d * 0.96, noteId: n.note.id });
+    }
+  }
+  const last = played.at(-1)!;
+  return { highlights, endAt: at(last.startSec + last.durSec) };
+}
+
+/** Player na tela: avisa quais notas estão soando para o cartão destacar. */
 export class Player {
   private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
+  private out: ReturnType<typeof createOutput> | null = null;
   private raf = 0;
   private highlights: Highlight[] = [];
   private endAt = 0;
@@ -35,127 +169,52 @@ export class Player {
     private onEnd: () => void,
   ) {}
 
-  get playing() {
-    return this.master !== null;
-  }
-
   play(arr: Arrangement, voice: Voice, opts: PlayOptions) {
     this.stop();
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    this.ctx ??= new Ctx();
+    this.ctx ??= new Ctx({ latencyHint: 'playback' });
     void this.ctx.resume();
-    const ctx = this.ctx;
-    const master = ctx.createGain();
-    master.gain.value = 0.9;
-    const comp = ctx.createDynamicsCompressor();
-    master.connect(comp).connect(ctx.destination);
-    this.master = master;
-
-    const scale = 100 / opts.tempoPct;
-    const all = expandForm(arr);
-    const played = opts.formIndexes?.length ? all.filter((b) => opts.formIndexes!.includes(b.formIndex)) : all;
-    if (!played.length) return;
-    const first = played.find((b) => !b.bar.pickup) ?? played[0]!;
-    const pulse = pulses(first.meter);
-    const pulseSec = (pulse.ticks / PPQ) * (60 / first.tempoBpm) * scale;
-
-    // contagem: um compasso de cliques, terminando onde começa a música (anacruse incluída)
-    const pickupSec = played[0]!.bar.pickup ? played[0]!.durSec * scale : 0;
-    const countIn = pulse.count * pulseSec;
-    const t0 = ctx.currentTime + 0.15 + countIn - pickupSec;
-    const base = played[0]!.startSec;
-    const at = (sec: number) => t0 + (sec - base) * scale;
-
-    for (let k = 0; k < pulse.count; k++) this.click(t0 + pickupSec - countIn + k * pulseSec, k === 0);
-
-    if (opts.metronome) {
-      for (const b of played) {
-        if (b.bar.pickup) continue;
-        const p = pulses(b.meter);
-        const ps = (p.ticks / PPQ) * (60 / b.tempoBpm);
-        for (let k = 0; k < p.count; k++) this.click(at(b.startSec + k * ps), k === 0);
-      }
-    }
-
-    this.highlights = [];
-    const lineVoice = voiceOnLine(voice, opts.line);
-    for (const n of expandNotes(arr, lineVoice, played)) {
-      const s = at(n.startSec);
-      const d = (n.endSec - n.startSec) * scale;
-      this.tone(n.note.pitch, s, d * 0.94, voice.instrument);
-      this.highlights.push({ t0: s, t1: s + d * 0.94, noteId: n.note.id });
-    }
-    const last = played.at(-1)!;
-    this.endAt = at(last.startSec + last.durSec);
+    this.out = createOutput(this.ctx, this.ctx.destination);
+    const r = schedule(this.ctx, this.out, arr, voice, opts, this.ctx.currentTime + 0.15);
+    this.highlights = r.highlights.sort((a, b) => a.t0 - b.t0);
+    this.cursor = 0;
+    this.active.clear();
+    this.endAt = r.endAt;
     this.loop();
   }
 
   stop() {
     cancelAnimationFrame(this.raf);
-    if (this.master && this.ctx) {
-      const m = this.master;
-      m.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
-      setTimeout(() => m.disconnect(), 150);
+    if (this.out && this.ctx) {
+      const { nodes, music, clicks } = this.out;
+      const now = this.ctx.currentTime;
+      for (const g of [music, clicks] as GainNode[]) g.gain.setTargetAtTime(0, now, 0.02);
+      setTimeout(() => nodes.forEach((n) => n.disconnect()), 200);
     }
-    this.master = null;
+    this.out = null;
     this.onActive(new Set());
   }
 
+  private cursor = 0;
+  private active = new Map<string, number>();
+
+  /** Atualiza o destaque só quando algo muda: percorre as notas em ordem, sem varrer tudo a cada quadro. */
   private loop = () => {
-    if (!this.ctx || !this.master) return;
+    if (!this.ctx || !this.out) return;
     const now = this.ctx.currentTime;
-    this.onActive(new Set(this.highlights.filter((h) => now >= h.t0 && now < h.t1).map((h) => h.noteId)));
-    if (now > this.endAt + 0.2) {
+    let changed = false;
+    while (this.cursor < this.highlights.length && this.highlights[this.cursor]!.t0 <= now) {
+      const h = this.highlights[this.cursor++]!;
+      this.active.set(h.noteId, h.t1);
+      changed = true;
+    }
+    for (const [id, t1] of this.active) if (t1 <= now) (this.active.delete(id), (changed = true));
+    if (changed) this.onActive(new Set(this.active.keys()));
+    if (now > this.endAt + 0.3) {
       this.stop();
       this.onEnd();
       return;
     }
     this.raf = requestAnimationFrame(this.loop);
   };
-
-  private tone(midi: number, t: number, d: number, instrument: Instrument) {
-    const ctx = this.ctx!;
-    const f = hz(midi);
-    const o1 = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    const mix = ctx.createGain();
-    const flt = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-    o1.type = 'sawtooth';
-    o2.type = 'square';
-    o1.frequency.value = f;
-    o2.frequency.value = f * 1.004;
-    mix.gain.value = 0.35;
-    const bright = instrument === 'trompete' ? 9 : 6;
-    flt.type = 'lowpass';
-    flt.Q.value = 0.8;
-    flt.frequency.setValueAtTime(f * 1.5, t);
-    flt.frequency.linearRampToValueAtTime(f * bright, t + 0.07);
-    flt.frequency.linearRampToValueAtTime(f * (bright - 2), t + Math.max(0.08, d));
-    const peak = 0.17;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(peak, t + 0.035);
-    g.gain.setValueAtTime(peak * 0.85, t + Math.max(0.045, d - 0.05));
-    g.gain.linearRampToValueAtTime(0, t + d);
-    o1.connect(flt);
-    o2.connect(mix).connect(flt);
-    flt.connect(g).connect(this.master!);
-    o1.start(t);
-    o2.start(t);
-    o1.stop(t + d + 0.05);
-    o2.stop(t + d + 0.05);
-  }
-
-  private click(t: number, accent: boolean) {
-    const ctx = this.ctx!;
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = accent ? 1700 : 1150;
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(accent ? 0.35 : 0.22, t + 0.002);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
-    o.connect(g).connect(this.master!);
-    o.start(t);
-    o.stop(t + 0.05);
-  }
 }
