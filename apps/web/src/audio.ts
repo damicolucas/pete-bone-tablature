@@ -49,7 +49,16 @@ export function createOutput(ctx: BaseAudioContext, destination: AudioNode) {
   const clicks = ctx.createGain();
   clicks.gain.value = 0.35;
   clicks.connect(destination);
-  return { music, clicks, nodes: [music, tone, limiter, clicks] as AudioNode[] };
+  // a voz escolhida e as outras vozes em canais separados; metrônomo também:
+  // ligar/desligar durante a música só mexe no volume do canal
+  const lead = ctx.createGain();
+  const others = ctx.createGain();
+  others.gain.value = 0;
+  lead.connect(music);
+  others.connect(music);
+  const metro = ctx.createGain();
+  metro.connect(clicks);
+  return { music, clicks, lead, others, metro, nodes: [music, tone, limiter, clicks, lead, others, metro] as AudioNode[] };
 }
 
 const waves = new WeakMap<BaseAudioContext, Map<Instrument, PeriodicWave>>();
@@ -143,7 +152,7 @@ export const articulate = (d: number) => d - Math.min(0.03, d * 0.15);
  * Prepara a execução num contexto de áudio (tela ou offline): contagem da regente,
  * metrônomo e notas viram eventos com horário. Devolve também os destaques e o fim.
  */
-export function schedule(ctx: BaseAudioContext, out: { music: AudioNode; clicks: AudioNode }, arr: Arrangement, voice: Voice, opts: PlayOptions, startAt: number) {
+export function schedule(ctx: BaseAudioContext, out: { music: AudioNode; clicks: AudioNode; lead?: AudioNode; others?: AudioNode; metro?: AudioNode }, arr: Arrangement, voice: Voice, opts: PlayOptions, startAt: number) {
   const scale = 100 / opts.tempoPct;
   const all = expandForm(arr);
   const played = opts.formIndexes?.length ? all.filter((b) => opts.formIndexes!.includes(b.formIndex)) : all;
@@ -167,25 +176,27 @@ export function schedule(ctx: BaseAudioContext, out: { music: AudioNode; clicks:
     counts.push({ t, word });
     events.push({ t, run: () => tick(ctx, out.clicks, t, k === 0) });
   });
-  if (opts.metronome) {
+  {
     for (const b of played) {
       if (b.bar.pickup) continue;
       const p = pulses(b.meter);
       const ps = (p.ticks / PPQ) * (60 / b.tempoBpm);
       for (let k = 0; k < p.count; k++) {
         const t = at(b.startSec + k * ps);
-        events.push({ t, run: () => tick(ctx, out.clicks, t, k === 0) });
+        events.push({ t, run: () => tick(ctx, out.metro ?? out.clicks, t, k === 0) });
       }
     }
   }
 
-  const voices = opts.voices?.length ? opts.voices : [voice];
-  const level = 0.32 / Math.sqrt(voices.length);
+  // todas as vozes entram na agenda; as outras ficam no canal "others" (mudo até pedir)
+  const voices = [voice, ...(out.others ? arr.voices.filter((v) => v.id !== voice.id) : (opts.voices ?? []).filter((v) => v.id !== voice.id))];
+  const level = out.others ? 0.32 : 0.32 / Math.sqrt(voices.length);
   for (const v of voices) {
+    const bus = v.id === voice.id ? (out.lead ?? out.music) : (out.others ?? out.music);
     for (const n of expandNotes(arr, voiceOnLine(v, opts.line), played)) {
       const s = at(n.startSec);
       const d = articulate((n.endSec - n.startSec) * scale);
-      events.push({ t: s, run: () => brassNote(ctx, out.music, v.instrument, n.note.pitch, s, d, level) });
+      events.push({ t: s, run: () => brassNote(ctx, bus, v.instrument, n.note.pitch, s, d, level) });
       if (v.id === voice.id) highlights.push({ t0: s, t1: s + d, noteId: n.note.id });
     }
   }
@@ -221,7 +232,9 @@ export class Player {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     this.ctx ??= new Ctx({ latencyHint: 'playback' });
     void this.ctx.resume();
+    this.voiceCount = arr.voices.length;
     this.out = createOutput(this.ctx, this.ctx.destination);
+    this.mix({ metronome: opts.metronome, allVoices: !!opts.voices?.length }, true);
     const r = schedule(this.ctx, this.out, arr, voice, opts, this.ctx.currentTime + 0.15);
     this.highlights = r.highlights.sort((a, b) => a.t0 - b.t0);
     this.events = r.events;
@@ -237,6 +250,21 @@ export class Player {
     this.endAt = r.endAt;
     this.loop();
   }
+
+  /** Liga/desliga metrônomo e as outras vozes na hora, sem parar a música. */
+  mix(o: { metronome?: boolean; allVoices?: boolean }, instant = false) {
+    if (!this.ctx || !this.out) return;
+    const at = this.ctx.currentTime;
+    const set = (g: GainNode, v: number) => (instant ? (g.gain.value = v) : g.gain.setTargetAtTime(v, at, 0.03));
+    if (o.metronome !== undefined) set(this.out.metro, o.metronome ? 1 : 0);
+    if (o.allVoices !== undefined) {
+      const n = Math.max(1, this.voiceCount);
+      const k = o.allVoices ? 1 / Math.sqrt(n) : 1;
+      set(this.out.lead, k);
+      set(this.out.others, o.allVoices ? k : 0);
+    }
+  }
+  private voiceCount = 1;
 
   private pump = () => {
     if (!this.ctx) return;

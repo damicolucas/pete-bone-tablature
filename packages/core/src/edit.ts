@@ -363,6 +363,7 @@ export function setLinePitch(arr: Arrangement, voiceId: string, noteId: string, 
     m.alternatives = alts;
   }
   n.alternatives![line - 2] = pitch;
+  if (n.altFingerings) n.altFingerings[line - 2] = null;
   return a;
 }
 
@@ -374,7 +375,11 @@ export function clearLines(arr: Arrangement, voiceId: string, noteId: string): A
   if (!v || !n) return a;
   const bars = resolveBars(a);
   const sectionId = bars.get(n.bar)?.sectionId;
-  for (const m of v.notes) if (bars.get(m.bar)?.sectionId === sectionId) delete m.alternatives;
+  for (const m of v.notes)
+    if (bars.get(m.bar)?.sectionId === sectionId) {
+      delete m.alternatives;
+      delete m.altFingerings;
+    }
   return a;
 }
 

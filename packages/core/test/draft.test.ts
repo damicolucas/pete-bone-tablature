@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyRhythm, draftArrangement, expandNotes, mergeDraftVoices, noteName, parseFormText, quantizeTaps, sameSectionName, validateBars, type DraftNote, type DraftSheet } from '../src';
+import { adoptWithCadernoFingerings, alignPitches, applyRhythm, notesInOrder, rhythmFromSource, toFingering, type Arrangement, type Voice, draftArrangement, expandNotes, mergeDraftVoices, noteName, parseFormText, quantizeTaps, sameSectionName, validateBars, type DraftNote, type DraftSheet } from '../src';
+import { loadTurma } from './helpers';
 
 const f = (s: string): DraftNote[] =>
   s.split(' ').map((t) => {
@@ -162,5 +163,53 @@ describe('ritmo por toque', () => {
     expect(ns.map((n) => n.start).slice(0, 3)).toEqual([0, 0, 240]); // 2º compasso começa com as que faltam
     expect(b.rhythmPending!.some((p) => p.sectionId === A.id)).toBe(true);
     expect(validateBars(b).filter((i) => i.code === 'overlap')).toEqual([]);
+  });
+
+  it('alinha alturas: igual, oitava e notas a mais', () => {
+    expect(alignPitches([60, 62, 64, 65], [60, 62, 63, 64, 77])).toEqual([0, 1, 3, 4]);
+  });
+
+  it('ritmo da partitura nas notas do caderno, sem trocar posição nem prateleira', () => {
+    const turma = loadTurma();
+    const bone = turma.voices[0]!;
+    const fing = toFingering(turma, bone);
+    // caderno: as mesmas alturas, com ritmo provisório e com a posição do papel
+    const sheet: DraftSheet = {
+      ...turmaBone,
+      sections: turma.sections.map((s) => ({
+        name: s.name,
+        lines: [notesInOrder(turma, bone).filter((n) => s.bars.some((b) => b.id === n.bar)).map((n) => ({ fingering: fing.get(n.id)!.cell! }))],
+      })),
+    };
+    const d = draftArrangement(sheet).arrangement;
+    const r = rhythmFromSource(d, d.voices[0]!.id, turma, bone.id);
+    expect(r.sections.every((s) => s.applied && s.matched === s.total)).toBe(true);
+    // mesma posição no compasso (número do compasso dentro da seção, início, duração)
+    const shape = (a: Arrangement, v: Voice) =>
+      a.sections.flatMap((s) => notesInOrder(a, v).filter((n) => s.bars.some((b) => b.id === n.bar)).map((n) => `${s.bars.findIndex((b) => b.id === n.bar)}:${n.start}:${n.dur}:${n.pitch}`));
+    expect(shape(r.arrangement, r.arrangement.voices[0]!)).toEqual(shape(turma, bone));
+    expect(r.arrangement.voices[0]!.notes.every((n) => n.fingering)).toBe(true);
+    expect(r.arrangement.rhythmPending).toBeUndefined();
+  });
+
+  it('caderno com as mesmas notas: usa a versão com ritmo (casas, forma) e a posição do papel', () => {
+    const turma = loadTurma();
+    const bone = turma.voices[0]!;
+    const fing = toFingering(turma, bone);
+    const sheet: DraftSheet = {
+      ...turmaBone,
+      sections: turma.sections.map((s) => ({
+        name: s.name,
+        lines: [notesInOrder(turma, bone).filter((n) => s.bars.some((b) => b.id === n.bar) || s.endings?.some((e) => e.bars.some((b) => b.id === n.bar))).map((n, i) => ({ fingering: i === 0 && s.name === 'A' ? { position: 2, embouchure: 1 } : fing.get(n.id)!.cell! }))],
+      })),
+    };
+    const d = draftArrangement(sheet).arrangement;
+    const a = adoptWithCadernoFingerings(turma, bone.id, d, d.voices[0]!.id)!;
+    expect(a.form).toEqual(turma.form);
+    expect(validateBars(a).filter((i) => i.severity === 'error')).toEqual([]);
+    expect(a.voices[0]!.notes.every((n) => n.fingering)).toBe(true);
+    const other = structuredClone(d);
+    other.voices[0]!.notes[0]!.pitch += 1;
+    expect(adoptWithCadernoFingerings(turma, bone.id, other, other.voices[0]!.id)).toBeNull();
   });
 });

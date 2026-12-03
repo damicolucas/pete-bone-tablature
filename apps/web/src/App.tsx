@@ -1,5 +1,5 @@
 import type { Arrangement, ImportResult } from '@pbtab/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { copyText, readSharedFromHash, shareLink } from './share';
 import { useLibrary } from './store';
 import { LearnView } from './views/LearnView';
@@ -12,7 +12,45 @@ type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean } 
 
 export function App() {
   const lib = useLibrary();
-  const [route, setRoute] = useState<Route>({ view: 'library' });
+  const [route, setRouteState] = useState<Route>({ view: 'library' });
+
+  // navegação com o histórico do navegador: o "voltar" do celular volta para a tela anterior,
+  // cada tela nova abre no topo e, ao voltar, a lista reabre onde estava
+  const setRoute = (next: Route) => {
+    try {
+      history.replaceState({ ...(history.state ?? {}), route: routeKey(route), scroll: window.scrollY }, '');
+      history.pushState({ route: routeKey(next) }, '');
+      depth.current++;
+    } catch {
+      /* sem histórico (visualização): só troca a tela */
+    }
+    routes.current.set(routeKey(next), next);
+    setRouteState(next);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  };
+  const routes = useRef(new Map<string, Route>());
+  const depth = useRef(0);
+  const goBack = (fallback: Route) => {
+    if (depth.current > 0) history.back();
+    else setRouteState(fallback);
+  };
+  useEffect(() => {
+    routes.current.set('library', { view: 'library' });
+    try {
+      history.replaceState({ route: 'library' }, '');
+    } catch {
+      /* ok */
+    }
+    const onPop = (e: PopStateEvent) => {
+      const st = e.state as { route?: string; scroll?: number } | null;
+      depth.current = Math.max(0, depth.current - 1);
+      const r = (st?.route && routes.current.get(st.route)) || { view: 'library' as const };
+      setRouteState(r);
+      requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, st?.scroll ?? 0)));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   const [report, setReport] = useState<(ImportResult & { file: string }) | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
@@ -41,7 +79,7 @@ export function App() {
     setToast((await copyText(url)) ? 'Link copiado. Quem abrir recebe a música no app.' : `Copie o link: ${url}`);
   };
 
-  if (route.view === 'print') return <PrintView job={route.job} onClose={() => setRoute(route.back)} />;
+  if (route.view === 'print') return <PrintView job={route.job} onClose={() => goBack(route.back)} />;
 
   return (
     <div className="app">
@@ -78,7 +116,7 @@ export function App() {
       )}
       {route.view === 'song' && song && (
         <>
-          <button className="link back" onClick={() => setRoute({ view: 'library' })}>
+          <button className="link back" onClick={() => goBack({ view: 'library' })}>
             ← Músicas
           </button>
           <SongView
@@ -89,7 +127,6 @@ export function App() {
             report={report}
             onOpen={open}
             onShare={share}
-            onPrint={(ids, voiceName, size, names) => print({ songs: ids.map((id) => lib.songs.find((s) => s.id === id)!).filter(Boolean), voiceName, size, names })}
           />
         </>
       )}
@@ -98,4 +135,8 @@ export function App() {
       {route.view === 'setlists' && <SetlistsView lib={lib} onOpen={open} onPrint={print} />}
     </div>
   );
+}
+
+function routeKey(r: Route): string {
+  return r.view === 'song' ? `song:${r.id}:${r.edit ? 'e' : ''}` : r.view === 'print' ? `print:${r.job.title ?? r.job.songs.map((x) => x.id).join(',')}:${r.job.voiceName}:${r.job.perSheet ?? ''}:${r.job.size}` : r.view;
 }

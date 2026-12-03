@@ -109,6 +109,8 @@ export interface NoteEvent {
    * linhas, toda nota traz todas as linhas, mesmo quando são iguais ("2/2").
    */
   alternatives?: Pitch[];
+  /** Posição + prateleira de cada linha alternativa, como escrito no caderno (null = calcular). */
+  altFingerings?: (Fingering | null)[];
   /** Override manual; senão é calculado por toFingering. */
   fingering?: Fingering;
 }

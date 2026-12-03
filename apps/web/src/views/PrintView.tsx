@@ -1,5 +1,5 @@
 import { A4, LYRE_CARD, renderCardSvg, renderSheetSvg, type SheetLayout } from '@pbtab/card';
-import { layoutCard, type Arrangement, type CardLayout } from '@pbtab/core';
+import { layoutCard, type Arrangement, type CardLayout, pickVoice } from '@pbtab/core';
 import { useMemo } from 'react';
 
 export interface PrintJob {
@@ -19,10 +19,13 @@ export interface PrintJob {
 /** Folhas prontas para imprimir: 4 cartões de lira por A4 (com marcas de corte) ou A4 inteiro. */
 export function PrintView({ job, onClose }: { job: PrintJob; onClose: () => void }) {
   const { pages, landscape } = useMemo(() => {
-    const layouts: CardLayout[] = job.songs.map((s, i) => {
-      const v = s.voices.find((x) => x.name === job.voiceName) ?? s.voices.find((x) => x.instrument === s.voices[0]!.instrument) ?? s.voices[0]!;
+    const inst = job.songs.flatMap((s) => s.voices).find((v) => v.name === job.voiceName)?.instrument;
+    // música sem essa voz: usa a do mesmo instrumento; sem o instrumento, fica de fora (o número continua)
+    const layouts: CardLayout[] = job.songs.flatMap((s, i) => {
+      const v = pickVoice(s, job.voiceName, inst);
+      if (!v) return [];
       const l = layoutCard(s, v.id);
-      return job.numbered ? { ...l, title: `${i + 1}. ${l.title}` } : l;
+      return [job.numbered ? { ...l, title: `${i + 1}. ${l.title}` } : l];
     });
     if (job.size === 'a4') return { pages: layouts.map((l) => renderCardSvg(l, A4, { names: job.names }).svg), landscape: false };
     const r = renderSheetSvg(layouts, LYRE_CARD, { names: job.names, perSheet: job.perSheet ?? 4 });

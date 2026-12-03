@@ -1,5 +1,5 @@
 import { toFingering } from './fingering';
-import { cellsFor, TRANSPOSE, type Cell } from './instruments';
+import { cellAt, cellsFor, TRANSPOSE, type Cell } from './instruments';
 import { pitchClassName } from './pitch';
 import { meterLabel, pulses, resolveBars, type ResolvedBar } from './meter';
 import type { Arrangement, Bar, Fingering, Instrument, NoteEvent, Ticks, Voice } from './types';
@@ -277,7 +277,17 @@ function placeNotes(
   const list = notes ?? [];
   list.forEach((n, i) => {
     const main = fingerings.get(n.id)?.cell;
-    const cells = [main, ...(n.alternatives ?? []).map((p) => altCell(p, instrument, main))];
+    const cells = [
+      main,
+      ...(n.alternatives ?? []).map((p, k) => {
+        // a posição escrita no caderno vale; a mesma nota da linha 1 repete a posição dela ("2/2")
+        const f = n.altFingerings?.[k];
+        const written = f ? cellAt(f, instrument) : undefined;
+        if (written && written.concert === p) return written;
+        if (main && main.concert === p) return main;
+        return altCell(p, instrument, main);
+      }),
+    ];
     const options = cells.map(fing);
     const pitches = [n.pitch, ...(n.alternatives ?? [])];
     const names = pitches.map((p) => pitchClassName(p + TRANSPOSE[instrument]));

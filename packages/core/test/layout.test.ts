@@ -94,3 +94,17 @@ describe('layoutCard – fórmula por compasso', () => {
     expect(of(l, 'dot').map((d) => (d.big ? 'O' : '.')).join('')).toBe('O..O..');
   });
 });
+
+describe('layoutCard – linhas a/b como no caderno', () => {
+  it('usa a posição escrita de cada linha e repete a da linha 1 quando a nota é igual', () => {
+    const t = tiny({ meter: { beats: 2, unit: 4 } });
+    t.sections[0]!.bars = [{ id: 'a1' }];
+    // trompete: Sol4 escrito (som Fa4 = 65) na 6ª posição/3ª prateleira (cinza) e também na 1ª/2ª
+    t.voices[0]!.notes = [
+      { id: 'n1', bar: 'a1', start: 0, dur: 480, pitch: 65, fingering: { position: 6, embouchure: 3 }, alternatives: [65] },
+      { id: 'n2', bar: 'a1', start: 480, dur: 480, pitch: 65, fingering: { position: 1, embouchure: 2 }, alternatives: [65], altFingerings: [{ position: 6, embouchure: 3 }] },
+    ];
+    const l = layoutCard(t, 'v').blocks.find((b): b is CardLine => b.kind === 'line')!;
+    expect(digits(l)).toEqual(['6e3/6e3', '1/6e3']);
+  });
+});

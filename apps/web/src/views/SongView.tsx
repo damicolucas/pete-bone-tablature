@@ -9,7 +9,6 @@ import { EditorView } from './EditorView';
 import { StaffView } from './StaffView';
 
 type Tab = 'card' | 'edit';
-type Size = 'lyre' | 'a4';
 
 export interface SongViewProps {
   song: Arrangement;
@@ -17,11 +16,10 @@ export interface SongViewProps {
   lib: Library;
   report: (ImportResult & { file: string }) | null;
   onOpen: (id: string) => void;
-  onPrint: (songIds: string[], voiceName: string, size: Size, names?: boolean) => void;
   onShare: (song: Arrangement) => void;
 }
 
-export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, onShare }: SongViewProps) {
+export function SongView({ song, startInEditor, lib, report, onOpen, onShare }: SongViewProps) {
   const [tab, setTab] = useState<Tab>(startInEditor ? 'edit' : 'card');
   const [voiceId, setVoiceId] = useState(song.voices[0]!.id);
   const voice = song.voices.find((v) => v.id === voiceId) ?? song.voices[0]!;
@@ -31,13 +29,14 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   const [allVoices, setAllVoices] = useState(false);
   const [part, setPart] = useState('all');
   const [added, setAdded] = useState<string | null>(null);
+  const [options, setOptions] = useState(false);
   const [editPanel, setEditPanel] = useState<'rhythm' | undefined>(undefined);
   const [editKey, setEditKey] = useState(0);
   const pending = song.rhythmPending ?? [];
   const [names, setNames] = useState(() => pref('pbtab.names'));
   const [showStaff, setShowStaff] = useState(() => pref('pbtab.staff'));
   const cardRef = useRef<HTMLDivElement>(null);
-  const { playing, play, stop, count } = usePlayer(cardRef);
+  const { playing, play, stop, count, mix } = usePlayer(cardRef);
 
   useEffect(() => {
     stop();
@@ -46,8 +45,8 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
 
   const layout = useMemo(() => layoutCard(song, voice.id), [song, voice.id]);
   const lyre = useMemo(() => renderCardSvg(layout, LYRE_CARD, { names }), [layout, names]);
-  const [size, setSize] = useState<Size>(() => (lyre.fits ? 'lyre' : 'a4'));
-  useEffect(() => setSize(renderCardSvg(layoutCard(song, song.voices[0]!.id), LYRE_CARD).fits ? 'lyre' : 'a4'), [song.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // na tela, cartão de lira; se não cabe legível, mostra em A4 (imprimir fica no Repertório)
+  const size = lyre.fits ? 'lyre' : 'a4';
   const card = size === 'lyre' ? lyre : renderCardSvg(layout, A4, { names });
   const issues = useMemo(() => validateBars(song), [song]);
   const lines = lineCount(voice);
@@ -87,8 +86,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
       {pending.length > 0 && (
         <div className="warn-box row">
           <span className="grow">
-            <b>Ritmo provisório</b> (veio do caderno, cada número vale uma colcheia):{' '}
-            {pending.map((p) => `${song.sections.find((s) => s.id === p.sectionId)?.name ?? '?'} · ${song.voices.find((v) => v.id === p.voiceId)?.name ?? '?'}`).join(', ')}.
+            <b>Ritmo provisório</b> em {pending.length} trecho{pending.length > 1 ? 's' : ''}: veio do caderno e cada número vale uma colcheia.
           </span>
           <button className="primary" onClick={() => (stop(), setEditPanel('rhythm'), setEditKey((k) => k + 1), setTab('edit'))}>
             Marcar o ritmo
@@ -109,80 +107,76 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
         <EditorView key={editKey} song={song} onChange={lib.upsert} startPanel={editPanel} />
       ) : (
         <>
-          <section className="player" aria-label="Tocar">
-            <div className="row">
-              <button id="play" className={`primary ${playing ? 'stop' : ''}`} onClick={playing ? stop : start}>
-                {playing ? '■ Parar' : '▶ Tocar'}
-              </button>
-              <Field label="Voz" grow>
-                <select id="voice" value={voice.id} onChange={(e) => (stop(), setVoiceId(e.target.value))}>
-                  {song.voices.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Trecho" grow>
-                <select id="part" value={part} onChange={(e) => setPart(e.target.value)}>
-                  <option value="all">Música inteira</option>
-                  {parts.map((p) => (
-                    <option key={p.index} value={p.index}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-            <div className="row">
-              <Field label={`Andamento ${tempoPct}%${bpm ? ` · ${bpm} bpm` : ''}`} grow>
-                <input id="tempo" type="range" min={50} max={100} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} />
-              </Field>
-              <label className="check">
-                <input id="metro" type="checkbox" checked={metronome} onChange={(e) => setMetronome(e.target.checked)} />
-                Metrônomo
-              </label>
-              {song.voices.length > 1 && (
-                <label className="check">
-                  <input id="allv" type="checkbox" checked={allVoices} onChange={(e) => setAllVoices(e.target.checked)} />
-                  Todas as vozes
-                </label>
-              )}
-              {lines > 1 && (
-                <Field label="Linha a/b">
-                  <select id="line" value={line} onChange={(e) => setLine(Number(e.target.value))}>
-                    {Array.from({ length: lines }, (_, i) => (
-                      <option key={i} value={i + 1}>
-                        {i + 1}ª linha
+          {/* barra de tocar sempre à mão, embaixo da tela; o resto das opções abre no ⚙ */}
+          <section className="playbar" aria-label="Tocar">
+            <button id="play" className={`primary ${playing ? 'stop' : ''}`} onClick={playing ? stop : start}>
+              {playing ? '■ Parar' : '▶ Tocar'}
+            </button>
+            <select id="voice" aria-label="Voz" value={voice.id} onChange={(e) => (stop(), setVoiceId(e.target.value))}>
+              {song.voices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+            <button className={`icon ${options ? 'on' : ''}`} aria-expanded={options} aria-label="Opções do player" onClick={() => setOptions((o) => !o)}>
+              ⚙
+            </button>
+          </section>
+          {options && (
+            <section className="player panel" aria-label="Opções">
+              <div className="row">
+                <Field label="Trecho" grow>
+                  <select id="part" value={part} onChange={(e) => setPart(e.target.value)}>
+                    <option value="all">Música inteira</option>
+                    {parts.map((p) => (
+                      <option key={p.index} value={p.index}>
+                        {p.label}
                       </option>
                     ))}
                   </select>
                 </Field>
-              )}
-            </div>
-            <p className="hint">Mudanças no andamento e no metrônomo valem a partir do próximo ▶.</p>
-          </section>
-
-          <div className="row sizes" role="group" aria-label="Tamanho">
-            <button className={size === 'lyre' ? 'on' : ''} onClick={() => setSize('lyre')}>
-              Cartão de lira
-            </button>
-            <button className={size === 'a4' ? 'on' : ''} onClick={() => setSize('a4')}>
-              A4 inteiro
-            </button>
-            <button onClick={() => onPrint([song.id], voice.name, size, names)}>Imprimir</button>
-          </div>
-          <div className="row learn" role="group" aria-label="Aprender">
-            <label className="check">
-              <input id="names" type="checkbox" checked={names} onChange={(e) => (setNames(e.target.checked), savePref('pbtab.names', e.target.checked))} />
-              Nomes das notas
-            </label>
-            <label className="check">
-              <input id="show-staff" type="checkbox" checked={showStaff} onChange={(e) => (setShowStaff(e.target.checked), savePref('pbtab.staff', e.target.checked))} />
-              Partitura junto
-            </label>
-          </div>
-          {size === 'lyre' && !lyre.fits && <p className="warn">Não cabe legível no cartão de lira (números com menos de 2,6 mm). Use A4 inteiro ou divida em partes.</p>}
+              </div>
+              <div className="row">
+                <Field label={`Andamento ${tempoPct}%${bpm ? ` · ${bpm} bpm` : ''}`} grow>
+                  <input id="tempo" type="range" min={50} max={100} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} />
+                </Field>
+                <label className="check">
+                  <input id="metro" type="checkbox" checked={metronome} onChange={(e) => (setMetronome(e.target.checked), mix({ metronome: e.target.checked }))} />
+                  Metrônomo
+                </label>
+                {song.voices.length > 1 && (
+                  <label className="check">
+                    <input id="allv" type="checkbox" checked={allVoices} onChange={(e) => (setAllVoices(e.target.checked), mix({ allVoices: e.target.checked }))} />
+                    Todas as vozes
+                  </label>
+                )}
+                {lines > 1 && (
+                  <Field label="Linha a/b">
+                    <select id="line" value={line} onChange={(e) => setLine(Number(e.target.value))}>
+                      {Array.from({ length: lines }, (_, i) => (
+                        <option key={i} value={i + 1}>
+                          {i + 1}ª linha
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+              </div>
+              <div className="row learn" role="group" aria-label="Aprender">
+                <label className="check">
+                  <input id="names" type="checkbox" checked={names} onChange={(e) => (setNames(e.target.checked), savePref('pbtab.names', e.target.checked))} />
+                  Nomes das notas
+                </label>
+                <label className="check">
+                  <input id="show-staff" type="checkbox" checked={showStaff} onChange={(e) => (setShowStaff(e.target.checked), savePref('pbtab.staff', e.target.checked))} />
+                  Partitura junto
+                </label>
+              </div>
+              <p className="hint">Metrônomo e todas as vozes mudam na hora; andamento, trecho e linha a/b valem no próximo ▶.</p>
+            </section>
+          )}
+          {!lyre.fits && <p className="warn">Não cabe legível no cartão de lira (números com menos de 2,6 mm): aqui aparece em A4. Para imprimir, use A4 inteiro no Repertório ou divida em partes.</p>}
 
           <section className="stage" ref={cardRef}>
             <div className="card" dangerouslySetInnerHTML={{ __html: card.svg }} />
@@ -205,8 +199,10 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
               <h2>Partitura importada</h2>
               <p className="hint">
                 {report.file}: {report.summary.bars} compassos, {report.summary.notes} notas.{' '}
-                {report.summary.voices?.length ? `Vozes: ${report.summary.voices.join(', ')}.` : `${report.summary.instrument}${report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela)' : ''}.`} Seções:{' '}
-                {report.summary.sections.join(', ')}.
+                {report.summary.voices?.length
+                  ? `Vozes: ${report.summary.voices.join(', ')}.`
+                  : `${report.summary.instrument}${report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela)' : ''}.`}{' '}
+                Seções: {report.summary.sections.join(', ')}.
               </p>
               {song.sections.length > 1 && (
                 <div className="row">

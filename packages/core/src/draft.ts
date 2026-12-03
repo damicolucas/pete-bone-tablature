@@ -1,7 +1,8 @@
 import { cellAt } from './instruments';
 import { slugify, type ImportIssue } from './import';
-import { ticksPerBar } from './meter';
-import type { Arrangement, Bar, Fingering, Instrument, Meter, NoteEvent, Section, Ticks, Voice } from './types';
+import { notesInOrder } from './fingering';
+import { resolveBars, ticksPerBar } from './meter';
+import type { Arrangement, Bar, Fingering, Instrument, Meter, NoteEvent, Pitch, Section, Ticks, Voice } from './types';
 
 /**
  * Cadernos antigos da fanfarra: só os números (posição + prateleira), sem ritmo.
@@ -168,7 +169,7 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
           dur,
           pitch: cell.concert,
           fingering: dn.fingering,
-          ...(alts.length && alts.every((a) => a !== undefined) ? { alternatives: alts as number[] } : {}),
+          ...(alts.length && alts.every((a) => a !== undefined) ? { alternatives: alts as number[], altFingerings: dn.alternatives! } : {}),
         });
         t += dur;
       }
@@ -180,7 +181,13 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
     // regra das linhas a/b: num trecho com a/b, toda nota traz todas as linhas ("2/2" quando iguais)
     const mine = voice.notes.filter((n) => bars.some((b) => b.id === n.bar));
     const lines = Math.max(0, ...mine.map((n) => n.alternatives?.length ?? 0));
-    if (lines) for (const n of mine) n.alternatives = Array.from({ length: lines }, (_, k) => n.alternatives?.[k] ?? n.alternatives?.at(-1) ?? n.pitch);
+    if (lines)
+      for (const n of mine) {
+        const alts = n.alternatives ?? [];
+        const fs = n.altFingerings ?? [];
+        n.alternatives = Array.from({ length: lines }, (_, k) => alts[k] ?? alts.at(-1) ?? n.pitch);
+        n.altFingerings = Array.from({ length: lines }, (_, k) => fs[k] ?? fs.at(-1) ?? n.fingering ?? null);
+      }
     sections.push({ id: sid, name: ds.name, bars, ...(ds.cue ? { cue: ds.cue } : {}) });
   }
   const names = sections.map((s) => s.name);
@@ -340,5 +347,137 @@ export function applyRhythm(
   voice.notes = [...voice.notes.filter((n) => !ids.has(n.id)), ...placed];
   if (timings.length >= mine.length) out.rhythmPending = (out.rhythmPending ?? []).filter((p) => !(p.voiceId === voiceId && p.sectionId === sectionId));
   if (out.rhythmPending && !out.rhythmPending.length) delete out.rhythmPending;
+  return out;
+}
+
+/**
+ * Alinha duas sequências de notas (Needleman–Wunsch): igual vale mais, mesma nota em
+ * outra oitava vale um pouco. Devolve, para cada nota de `a`, o índice em `b` (ou null).
+ */
+export function alignPitches(a: Pitch[], b: Pitch[]): (number | null)[] {
+  const n = a.length;
+  const m = b.length;
+  const score = (x: Pitch, y: Pitch) => (x === y ? 2 : (x - y) % 12 === 0 ? 0.5 : -1);
+  const S: Float64Array[] = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  for (let i = 1; i <= n; i++) S[i]![0] = -i;
+  for (let j = 1; j <= m; j++) S[0]![j] = -j;
+  for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) S[i]![j] = Math.max(S[i - 1]![j - 1]! + score(a[i - 1]!, b[j - 1]!), S[i - 1]![j]! - 1, S[i]![j - 1]! - 1);
+  const out: (number | null)[] = new Array(n).fill(null);
+  let i = n;
+  let j = m;
+  while (i > 0 && j > 0) {
+    const sc = score(a[i - 1]!, b[j - 1]!);
+    if (S[i]![j] === S[i - 1]![j - 1]! + sc) {
+      if (sc > 0) out[i - 1] = j - 1;
+      i--;
+      j--;
+    } else if (S[i]![j] === S[i - 1]![j]! - 1) i--;
+    else j--;
+  }
+  return out;
+}
+
+/**
+ * Ritmo de outra fonte (partitura, outra versão já marcada) para as notas do caderno.
+ * As notas, posições e prateleiras continuam as do caderno; só início e duração vêm da
+ * fonte, nota a nota, pelo alinhamento das alturas. Notas sem par ficam entre as vizinhas.
+ * Seções com menos de `minMatch` das notas encontradas ficam como estão (provisórias).
+ */
+export function rhythmFromSource(
+  draft: Arrangement,
+  voiceId: string,
+  source: Arrangement,
+  sourceVoiceId: string,
+  minMatch = 0.7,
+): { arrangement: Arrangement; sections: { name: string; matched: number; total: number; applied: boolean }[] } {
+  const voice = draft.voices.find((v) => v.id === voiceId);
+  const sv = source.voices.find((v) => v.id === sourceVoiceId);
+  if (!voice || !sv) return { arrangement: draft, sections: [] };
+  // linha do tempo da fonte em ordem de documento
+  const bars = [...resolveBars(source).values()];
+  const barStart = new Map<string, Ticks>();
+  let acc = 0;
+  for (const b of bars) {
+    barStart.set(b.bar.id, acc);
+    acc += b.length;
+  }
+  const src = notesInOrder(source, sv).map((n) => ({ abs: barStart.get(n.bar)! + n.start, dur: n.dur, pitch: n.pitch }));
+  const mine = notesInOrder(draft, voice);
+  const map = alignPitches(
+    mine.map((n) => n.pitch),
+    src.map((n) => n.pitch),
+  );
+  const barAt = (t: Ticks) => bars.find((b) => t >= barStart.get(b.bar.id)! && t < barStart.get(b.bar.id)! + b.length) ?? bars.at(-1)!;
+
+  let out = draft;
+  const report: { name: string; matched: number; total: number; applied: boolean }[] = [];
+  for (const section of draft.sections) {
+    const ids = new Set(section.bars.map((b) => b.id));
+    const idx = mine.map((n, i) => (ids.has(n.bar) ? i : -1)).filter((i) => i >= 0);
+    if (!idx.length) continue;
+    const matched = idx.filter((i) => map[i] !== null);
+    const ok = matched.length / idx.length >= minMatch && matched.length > 0;
+    report.push({ name: section.name, matched: matched.length, total: idx.length, applied: ok });
+    if (!ok) continue;
+    // tempos absolutos: os com par vêm da fonte; os sem par, distribuídos entre os vizinhos
+    const abs: (number | null)[] = idx.map((i) => (map[i] !== null ? src[map[i]!]!.abs : null));
+    for (let k = 0; k < abs.length; k++) {
+      if (abs[k] !== null) continue;
+      let p = k - 1;
+      while (p >= 0 && abs[p] === null) p--;
+      let q = k + 1;
+      while (q < abs.length && abs[q] === null) q++;
+      const a0 = p >= 0 ? abs[p]! : abs[q]! - 240 * (q - k + 1);
+      const a1 = q < abs.length ? abs[q]! : a0 + 240 * (k - p + 1);
+      const steps = q - p;
+      for (let r = p + 1; r < q; r++) abs[r] = Math.round((a0 + ((a1 - a0) * (r - p)) / steps) / 60) * 60;
+      k = q - 1;
+    }
+    const first = abs[0]!;
+    const b = barAt(first);
+    const bs = barStart.get(b.bar.id)!;
+    const isPickup = !!b.bar.pickup;
+    const meterBar = isPickup ? (bars[bars.indexOf(b) + 1] ?? b) : b;
+    const downbeat = isPickup ? bs + b.length : bs;
+    const pickup = isPickup ? downbeat - first : 0;
+    const origin = downbeat - pickup;
+    const timings = idx.map((i, k) => {
+      const start = abs[k]! - origin;
+      const next = abs[k + 1];
+      const own = map[i] !== null ? src[map[i]!]!.dur : 240;
+      const dur = next !== undefined && next !== null ? Math.max(60, Math.min(own, next - abs[k]!)) : own;
+      return { start, dur };
+    });
+    out = applyRhythm(out, voiceId, section.id, timings, { meter: meterBar.meter, bpm: meterBar.tempoBpm, ...(pickup ? { pickup } : {}) });
+  }
+  return { arrangement: out, sections: report };
+}
+
+/**
+ * Quando o caderno tem as mesmas notas que uma versão já com ritmo (ex.: a
+ * Turma do Funil marcada), usa a versão com ritmo inteira — com casas e forma — e só
+ * copia do caderno a posição e a prateleira de cada nota. Devolve null se alguma nota do caderno não bater.
+ */
+export function adoptWithCadernoFingerings(source: Arrangement, sourceVoiceId: string, caderno: Arrangement, cadernoVoiceId: string): Arrangement | null {
+  const sv = source.voices.find((v) => v.id === sourceVoiceId);
+  const cv = caderno.voices.find((v) => v.id === cadernoVoiceId);
+  if (!sv || !cv) return null;
+  const src = notesInOrder(source, sv);
+  const cad = notesInOrder(caderno, cv);
+  // toda nota do caderno precisa achar a mesma nota na versão com ritmo (sobras lá: no máximo 3%)
+  const map = alignPitches(
+    cad.map((n) => n.pitch),
+    src.map((n) => n.pitch),
+  );
+  if (map.some((j, i) => j === null || src[j]!.pitch !== cad[i]!.pitch) || src.length - cad.length > Math.max(1, src.length * 0.03)) return null;
+  const out: Arrangement = structuredClone(source);
+  const voice = out.voices.find((v) => v.id === sourceVoiceId)!;
+  const byId = new Map(map.map((j, i) => [src[j!]!.id, cad[i]!]));
+  voice.notes = voice.notes.map((n) => {
+    const c = byId.get(n.id);
+    if (!c) return n;
+    const { fingering: _f, altFingerings: _a, ...rest } = n;
+    return { ...rest, ...(c.fingering ? { fingering: c.fingering } : {}), ...(c.alternatives ? { alternatives: c.alternatives } : {}), ...(c.altFingerings ? { altFingerings: c.altFingerings } : {}) };
+  });
   return out;
 }

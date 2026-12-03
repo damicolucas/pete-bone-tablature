@@ -34,7 +34,8 @@ export function usePlayer(root: RefObject<HTMLElement | null>) {
     player.stop();
     setPlaying(false);
   }, [player]);
-  return { playing, play, stop, count };
+  const mix = useCallback((o: { metronome?: boolean; allVoices?: boolean }) => player.mix(o), [player]);
+  return { playing, play, stop, count, mix };
 }
 
 /** "A (2ª vez)" para cada item da forma. */
