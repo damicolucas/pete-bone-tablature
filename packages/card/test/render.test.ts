@@ -13,6 +13,14 @@ describe('cartão de lira', () => {
     expect(svg).toMatch(/width="70.71mm" height="100mm"/);
   });
 
+  it('título longo é comprimido para caber na faixa; curto fica natural', () => {
+    const long = renderCardSvg({ ...card, title: 'Chorando se Foi' }).svg;
+    expect(long).toMatch(/CHORANDO SE FOI – [^<]*<\/text>/);
+    expect(long.match(/<text[^>]*textLength[^>]*>CHORANDO SE FOI/)).not.toBeNull();
+    const short = renderCardSvg({ ...card, title: 'Ana' }).svg;
+    expect(short.match(/<text[^>]*textLength[^>]*>ANA/)).toBeNull();
+  });
+
   it('Turma do Funil cabe legível', () => {
     const r = renderCardSvg(card);
     expect(r.fits).toBe(true);

@@ -361,6 +361,7 @@ function text(
 ): string {
   const len = o.fit ? ` textLength="${r2(o.fit)}" lengthAdjust="spacingAndGlyphs"` : '';
   // título longo (ou fonte de reserva mais larga): comprime para caber na faixa
-  const fitAttr = o.fit && s.length * size * 0.48 > o.fit ? len : '';
+  // (estimativa larga: no celular a fonte de reserva em negrito ocupa ~0,62 do corpo por letra)
+  const fitAttr = o.fit && s.length * size * ((o.weight ?? 400) >= 700 ? 0.62 : 0.5) > o.fit ? len : '';
   return `<text x="${r2(x)}" y="${r2(y)}" font-family="${esc(o.family)}" font-size="${r2(size)}" font-weight="${o.weight ?? 400}" fill="${o.fill ?? INK}" text-anchor="${o.anchor ?? 'start'}"${fitAttr}>${esc(s)}</text>`;
 }

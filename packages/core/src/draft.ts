@@ -346,6 +346,12 @@ export function applyRhythm(
   });
   const ids = new Set(mine.map((n) => n.id));
   voice.notes = [...voice.notes.filter((n) => !ids.has(n.id)), ...placed];
+  // compassos que sobraram vazios no fim (o rascunho tinha mais compassos que o ritmo pede)
+  if (timings.length >= mine.length) {
+    const used = new Set(out.voices.flatMap((v) => v.notes.map((n) => n.bar)));
+    const lastNote = placed.reduce((m, n) => Math.max(m, section.bars.findIndex((b) => b.id === n.bar) + Math.ceil((n.start + n.dur) / barLen) - 1), 0);
+    while (section.bars.length > Math.max(1, lastNote + 1) && !used.has(section.bars.at(-1)!.id)) section.bars.pop();
+  }
   if (timings.length >= mine.length) out.rhythmPending = (out.rhythmPending ?? []).filter((p) => !(p.voiceId === voiceId && p.sectionId === sectionId));
   if (out.rhythmPending && !out.rhythmPending.length) delete out.rhythmPending;
   return out;
@@ -356,16 +362,41 @@ export function applyRhythm(
  * outra oitava vale um pouco. Devolve, para cada nota de `a`, o índice em `b` (ou null).
  */
 export function alignPitches(a: Pitch[], b: Pitch[]): (number | null)[] {
+  return align(a, b).map;
+}
+
+/**
+ * Em quantos semitons a fonte está acima do caderno (ex.: partitura em outro tom).
+ * Testa de −11 a +11 e fica com o alinhamento de maior pontuação; empate fica com 0.
+ */
+export function bestShift(a: Pitch[], b: Pitch[]): number {
+  let best = 0;
+  let top = align(a, b).score;
+  for (let s = -11; s <= 11; s++) {
+    if (!s) continue;
+    const sc = align(
+      a,
+      b.map((p) => p - s),
+    ).score;
+    if (sc > top) (top = sc), (best = s);
+  }
+  return best;
+}
+
+/** `free`: a fonte pode começar e terminar em qualquer ponto (acha um trecho dentro dela). */
+function align(a: Pitch[], b: Pitch[], free = false): { map: (number | null)[]; score: number } {
   const n = a.length;
   const m = b.length;
   const score = (x: Pitch, y: Pitch) => (x === y ? 2 : (x - y) % 12 === 0 ? 0.5 : -1);
   const S: Float64Array[] = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
   for (let i = 1; i <= n; i++) S[i]![0] = -i;
-  for (let j = 1; j <= m; j++) S[0]![j] = -j;
+  for (let j = 1; j <= m; j++) S[0]![j] = free ? 0 : -j;
   for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) S[i]![j] = Math.max(S[i - 1]![j - 1]! + score(a[i - 1]!, b[j - 1]!), S[i - 1]![j]! - 1, S[i]![j - 1]! - 1);
   const out: (number | null)[] = new Array(n).fill(null);
   let i = n;
   let j = m;
+  if (free) for (let k = 0; k <= m; k++) if (S[n]![k]! > S[n]![j]!) j = k;
+  const total = S[n]![j]!;
   while (i > 0 && j > 0) {
     const sc = score(a[i - 1]!, b[j - 1]!);
     if (S[i]![j] === S[i - 1]![j - 1]! + sc) {
@@ -375,7 +406,7 @@ export function alignPitches(a: Pitch[], b: Pitch[]): (number | null)[] {
     } else if (S[i]![j] === S[i - 1]![j]! - 1) i--;
     else j--;
   }
-  return out;
+  return { map: out, score: total };
 }
 
 /**
@@ -389,11 +420,11 @@ export function rhythmFromSource(
   voiceId: string,
   source: Arrangement,
   sourceVoiceId: string,
-  minMatch = 0.7,
-): { arrangement: Arrangement; sections: { name: string; matched: number; total: number; applied: boolean }[] } {
+  o: { minMatch?: number; shift?: number | 'auto'; sections?: string[] } = {},
+): { arrangement: Arrangement; shift: number; sections: { name: string; matched: number; total: number; applied: boolean }[] } {
   const voice = draft.voices.find((v) => v.id === voiceId);
   const sv = source.voices.find((v) => v.id === sourceVoiceId);
-  if (!voice || !sv) return { arrangement: draft, sections: [] };
+  if (!voice || !sv) return { arrangement: draft, shift: 0, sections: [] };
   // linha do tempo da fonte em ordem de documento
   const bars = [...resolveBars(source).values()];
   const barStart = new Map<string, Ticks>();
@@ -404,9 +435,13 @@ export function rhythmFromSource(
   }
   const src = notesInOrder(source, sv).map((n) => ({ abs: barStart.get(n.bar)! + n.start, dur: n.dur, pitch: n.pitch }));
   const mine = notesInOrder(draft, voice);
+  // a fonte pode estar em outro tom: compara as alturas já trazidas para o tom do caderno
+  const minMatch = o.minMatch ?? 0.7;
+  const shift = o.shift ?? 'auto';
+  const k = shift === 'auto' ? bestShift(mine.map((n) => n.pitch), src.map((n) => n.pitch)) : shift;
   const map = alignPitches(
     mine.map((n) => n.pitch),
-    src.map((n) => n.pitch),
+    src.map((n) => n.pitch - k),
   );
   const barAt = (t: Ticks) => bars.find((b) => t >= barStart.get(b.bar.id)! && t < barStart.get(b.bar.id)! + b.length) ?? bars.at(-1)!;
 
@@ -416,12 +451,69 @@ export function rhythmFromSource(
     const ids = new Set(section.bars.map((b) => b.id));
     const idx = mine.map((n, i) => (ids.has(n.bar) ? i : -1)).filter((i) => i >= 0);
     if (!idx.length) continue;
-    const matched = idx.filter((i) => map[i] !== null);
+    // a seção também pode estar em outro lugar da fonte (repetida, fora de ordem): fica com o melhor
+    // (e em outro tom: num medley cada música da fonte pode estar num tom)
+    if (o.sections && !o.sections.includes(section.name)) continue;
+    const pitches = idx.map((i) => mine[i]!.pitch);
+    let local = align(pitches, src.map((n) => n.pitch - k), true);
+    if (shift === 'auto')
+      for (let t = -11; t <= 11; t++) {
+        const c = align(pitches, src.map((n) => n.pitch - t), true);
+        if (c.score > local.score) local = c;
+      }
+    if (local.map.filter((j) => j !== null).length > idx.filter((i) => map[i] !== null).length) idx.forEach((i, r) => (map[i] = local.map[r]!));
+    const len = ticksPerBar(source.meter);
+    // fonte de cada nota da seção; pares isolados nas pontas, longe do resto, são de outra parte da fonte
+    const si: (number | null)[] = idx.map((i) => map[i] ?? null);
+    const hits = () => si.map((j, k) => (j !== null ? k : -1)).filter((k) => k >= 0);
+    const at = (k: number) => src[si[k]!]!.abs;
+    for (let h = hits(); h.length >= 2 && at(h[1]!) - at(h[0]!) > 2 * len + (h[1]! - h[0]! - 1) * 480; h = hits()) si[h[0]!] = null;
+    for (let h = hits(); h.length >= 2 && at(h.at(-1)!) - at(h.at(-2)!) > 2 * len + (h.at(-1)! - h.at(-2)! - 1) * 480; h = hits()) si[h.at(-1)!] = null;
+    // notas repetidas: entre duas iguais da fonte, fica com a primeira que ainda está livre (mais perto da nota anterior)
+    // (só quando a nota anterior do caderno também tem par: senão a vaga é dela)
+    for (let k = 0, lo = -1; k < si.length; k++) {
+      const j = si[k];
+      if (j === null || j === undefined) continue;
+      let e = j;
+      if (k === 0 || si[k - 1] !== null) for (let t = j - 1; t > lo && src[j]!.abs - src[t]!.abs <= len; t--) if (src[t]!.pitch === src[j]!.pitch) e = t;
+      si[k] = e;
+      lo = e;
+    }
+    // a fonte repete a mesma nota logo em seguida e o caderno não: a nota do caderno dura as duas
+    const last: (number | null)[] = si.map((j, k) => {
+      // (só quando a nota seguinte do caderno tem par: senão a nota repetida da fonte é a vaga dela)
+      if (j === null || (k + 1 < si.length && si[k + 1] === null)) return j;
+      const stop = si.slice(k + 1).find((x) => x !== null) ?? src.length;
+      let e = j;
+      while (e + 1 < stop && src[e + 1]!.pitch === src[j]!.pitch && src[e + 1]!.abs === src[e]!.abs + src[e]!.dur) e++;
+      return e;
+    });
+    const matched = idx.filter((_, k) => si[k] !== null);
     const ok = matched.length / idx.length >= minMatch && matched.length > 0;
     report.push({ name: section.name, matched: matched.length, total: idx.length, applied: ok });
     if (!ok) continue;
+    // nota sem par no lugar de uma nota da fonte (mesmo número de notas entre dois pares): usa a da fonte
+    for (let k = 0; k < si.length; k++) {
+      if (si[k] !== null) continue;
+      let q = k;
+      while (q < si.length && si[q] === null) q++;
+      const p = k - 1;
+      const g = q - p - 1;
+      // fonte com notas a mais no vão: se a anterior se repete logo em seguida, ela absorve as repetições
+      if (p >= 0 && q < si.length)
+        while (si[q]! - last[p]! - 1 > g && src[last[p]! + 1]!.pitch === src[si[p]!]!.pitch && src[last[p]! + 1]!.abs === src[last[p]!]!.abs + src[last[p]!]!.dur) last[p] = last[p]! + 1;
+      const from = p >= 0 ? last[p]! + 1 : q < si.length ? si[q]! - g : -1;
+      const fits =
+        p >= 0 && q < si.length
+          ? si[q]! - last[p]! - 1 === g
+          : p < 0 && q < si.length
+            ? from >= 0 && src[si[q]!]!.abs - src[from]!.abs <= len / 2
+            : p >= 0 && from + g - 1 < src.length && src[from + g - 1]!.abs - src[last[p]!]!.abs <= len / 2;
+      if (fits && from >= 0) for (let r = 0; r < g; r++) (si[p + 1 + r] = from + r), (last[p + 1 + r] = from + r);
+      k = q;
+    }
     // tempos absolutos: os com par vêm da fonte; os sem par, distribuídos entre os vizinhos
-    const abs: (number | null)[] = idx.map((i) => (map[i] !== null ? src[map[i]!]!.abs : null));
+    const abs: (number | null)[] = si.map((j) => (j !== null ? src[j]!.abs : null));
     for (let k = 0; k < abs.length; k++) {
       if (abs[k] !== null) continue;
       let p = k - 1;
@@ -434,24 +526,67 @@ export function rhythmFromSource(
       for (let r = p + 1; r < q; r++) abs[r] = Math.round((a0 + ((a1 - a0) * (r - p)) / steps) / 60) * 60;
       k = q - 1;
     }
+    // nunca duas notas no mesmo instante (interpolação apertada, fonte com notas a mais)
+    for (let k = 1; k < abs.length; k++) if (abs[k]! <= abs[k - 1]!) abs[k] = abs[k - 1]! + 30;
     const first = abs[0]!;
-    const b = barAt(first);
+    // o compasso vem da 1ª nota com par; notas sem par antes dele viram anacruse
+    const anchor = abs[Math.max(0, si.findIndex((j) => j !== null))]!;
+    const b = barAt(Math.max(0, anchor));
     const bs = barStart.get(b.bar.id)!;
     const isPickup = !!b.bar.pickup;
     const meterBar = isPickup ? (bars[bars.indexOf(b) + 1] ?? b) : b;
-    const downbeat = isPickup ? bs + b.length : bs;
-    const pickup = isPickup ? downbeat - first : 0;
+    const barLen = ticksPerBar(meterBar.meter);
+    let downbeat = isPickup ? bs + b.length : bs;
+    while (downbeat - first >= barLen) downbeat -= barLen;
+    const pickup = Math.max(0, downbeat - first);
     const origin = downbeat - pickup;
-    const timings = idx.map((i, k) => {
+    const timings = idx.map((_, k) => {
       const start = abs[k]! - origin;
       const next = abs[k + 1];
-      const own = map[i] !== null ? src[map[i]!]!.dur : 240;
-      const dur = next !== undefined && next !== null ? Math.max(60, Math.min(own, next - abs[k]!)) : own;
+      const own = si[k] !== null ? src[last[k]!]!.abs + src[last[k]!]!.dur - src[si[k]!]!.abs : 240;
+      const dur = next !== undefined && next !== null ? Math.max(30, Math.min(own, next - abs[k]!)) : own;
       return { start, dur };
     });
     out = applyRhythm(out, voiceId, section.id, timings, { meter: meterBar.meter, bpm: meterBar.tempoBpm, ...(pickup ? { pickup } : {}) });
   }
-  return { arrangement: out, sections: report };
+  return { arrangement: trimOverhang(out, voiceId), shift: k, sections: report };
+}
+
+/**
+ * A última nota de uma seção pode passar do fim dela (ligadura), mas não pode chegar
+ * na primeira nota da seção seguinte: corta a duração ali.
+ */
+function trimOverhang(arr: Arrangement, voiceId: string): Arrangement {
+  const out: Arrangement = structuredClone(arr);
+  const voice = out.voices.find((v) => v.id === voiceId);
+  if (!voice) return arr;
+  const bars = resolveBars(out);
+  const span = (s: Section) => {
+    const off = new Map<string, Ticks>();
+    let acc = 0;
+    for (const b of s.bars) {
+      off.set(b.id, acc);
+      acc += bars.get(b.id)?.length ?? 0;
+    }
+    const notes = voice.notes.filter((n) => off.has(n.bar)).map((n) => ({ n, at: off.get(n.bar)! + n.start }));
+    notes.sort((a, b) => a.at - b.at);
+    return { length: acc, notes };
+  };
+  // quem vem depois de quem, na forma tocada (ou na ordem do papel, sem forma)
+  const order = out.form.length ? out.form : out.sections.map((s) => s.id);
+  const byId = new Map(out.sections.map((s) => [s.id, s]));
+  for (let i = 0; i + 1 < order.length; i++) {
+    const sa = byId.get(order[i]!);
+    const sb = byId.get(order[i + 1]!);
+    if (!sa || !sb) continue;
+    const a = span(sa);
+    const b = span(sb);
+    const last = a.notes.at(-1);
+    if (!last) continue;
+    const room = a.length - last.at + (b.notes[0]?.at ?? 0);
+    if (last.n.dur > room) last.n.dur = Math.max(30, room);
+  }
+  return out;
 }
 
 /**
@@ -515,6 +650,41 @@ function octaveLines(lines: DraftNote[][], instrument: Instrument, issues: Impor
       continue;
     }
     out.push(a);
+  }
+  return out;
+}
+
+/**
+ * Cartão de números que vale para os dois instrumentos: as duas vozes têm as mesmas
+ * casas, então o ritmo já marcado numa serve na outra, nota a nota. Só copia nas seções
+ * em que `to` ainda está provisória, `from` não está, e as duas têm o mesmo número de notas.
+ */
+export function copyRhythm(arr: Arrangement, fromVoiceId: string, toVoiceId: string): Arrangement {
+  const from = arr.voices.find((v) => v.id === fromVoiceId);
+  const to = arr.voices.find((v) => v.id === toVoiceId);
+  if (!from || !to) return arr;
+  const pending = (vid: string, sid: string) => (arr.rhythmPending ?? []).some((p) => p.voiceId === vid && p.sectionId === sid);
+  const bars = resolveBars(arr);
+  let out = arr;
+  for (const section of arr.sections) {
+    if (!pending(toVoiceId, section.id) || pending(fromVoiceId, section.id)) continue;
+    const offset = new Map<string, Ticks>();
+    let acc = 0;
+    for (const b of section.bars) {
+      offset.set(b.id, acc);
+      acc += bars.get(b.id)?.length ?? 0;
+    }
+    const src = from.notes.filter((n) => offset.has(n.bar)).sort((a, b) => offset.get(a.bar)! + a.start - (offset.get(b.bar)! + b.start));
+    const mine = to.notes.filter((n) => offset.has(n.bar));
+    if (!src.length || src.length !== mine.length) continue;
+    const first = section.bars[0]!;
+    out = applyRhythm(
+      out,
+      toVoiceId,
+      section.id,
+      src.map((n) => ({ start: offset.get(n.bar)! + n.start, dur: n.dur })),
+      first.pickup && first.length ? { pickup: first.length } : {},
+    );
   }
   return out;
 }
