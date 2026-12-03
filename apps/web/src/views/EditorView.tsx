@@ -49,8 +49,9 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ConfirmButton, CountBubble, Digit, DURATIONS, Field, METERS, parseMeter } from '../ui';
 import { usePlayer } from '../usePlayer';
+import { RhythmPanel } from './RhythmPanel';
 
-type Panel = 'notes' | 'bars' | 'sections' | 'voices' | 'info';
+type Panel = 'notes' | 'rhythm' | 'bars' | 'sections' | 'voices' | 'info';
 interface Cursor {
   barId: string;
   tick: number;
@@ -61,7 +62,7 @@ const embsFor = (i: Instrument): Embouchure[] => (Array.from({ length: maxEmbouc
 /** Nome da nota escrita na tabela (sem oitava), como o grupo conhece. */
 const tableName = (concert: number, instrument: Instrument) => noteName(concert + (instrument === 'trombone' ? 12 : 2)).replace(/\d+$/, '');
 
-export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a: Arrangement) => void }) {
+export function EditorView({ song, onChange, startPanel }: { song: Arrangement; onChange: (a: Arrangement) => void; startPanel?: 'rhythm' }) {
   const [past, setPast] = useState<Arrangement[]>([]);
   const [future, setFuture] = useState<Arrangement[]>([]);
   const [voiceId, setVoiceId] = useState(song.voices[0]!.id);
@@ -72,7 +73,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
   const [pos, setPos] = useState<Position | null>(null);
   const [line, setLine] = useState(1);
   const [fine, setFine] = useState(false);
-  const [panel, setPanel] = useState<Panel>('notes');
+  const [panel, setPanel] = useState<Panel>(startPanel ?? 'notes');
   const [preview, setPreview] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -184,7 +185,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t.closest('input, select, textarea, [contenteditable]')) return;
+      if (t.closest('input, select, textarea, [contenteditable]') || panel === 'rhythm') return;
       const k = e.key.toLowerCase();
       if ((e.ctrlKey || e.metaKey) && k === 'z') return e.preventDefault(), e.shiftKey ? redo() : undo();
       if ((e.ctrlKey || e.metaKey) && k === 'y') return e.preventDefault(), redo();
@@ -286,6 +287,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
         {(
           [
             ['notes', 'Notas'],
+            ['rhythm', 'Ritmo por toque'],
             ['bars', 'Compasso'],
             ['sections', 'Seções e forma'],
             ['voices', 'Vozes'],
@@ -410,6 +412,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
       {panel === 'sections' && <SectionsPanel song={song} commit={commit} onGo={(barId) => setCursor({ barId, tick: 0 })} current={sectionOf(cursor.barId)} />}
       {panel === 'voices' && <VoicesPanel song={song} commit={commit} onSelect={setVoiceId} />}
       {panel === 'info' && <InfoPanel song={song} commit={commit} />}
+      {panel === 'rhythm' && <RhythmPanel song={song} voice={voice} commit={commit} />}
 
       <section className="stage">
         <label className="check">

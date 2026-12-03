@@ -1,12 +1,12 @@
 import type { ImportResult } from '@pbtab/core';
 
 /**
- * Lê um PDF de partitura no próprio navegador (sem servidor).
+ * Lê um PDF (partitura ou caderno da fanfarra) no próprio navegador (sem servidor).
  * O pdf.js roda na thread principal: assim o app funciona como arquivo único,
  * sem precisar servir o worker separado.
  */
 export async function importPdfFile(file: File): Promise<ImportResult> {
-  const [pdfjs, worker, { importPdf }] = await Promise.all([
+  const [pdfjs, worker, { importAnyPdf }] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs'),
     import('@pbtab/pdf-import'),
@@ -14,7 +14,8 @@ export async function importPdfFile(file: File): Promise<ImportResult> {
   (globalThis as unknown as { pdfjsWorker: unknown }).pdfjsWorker = worker;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, fontExtraProperties: true }).promise;
   try {
-    return await importPdf(doc);
+    // caderno da fanfarra (só números) ou partitura
+    return await importAnyPdf(doc, file.name);
   } finally {
     void doc.destroy();
   }

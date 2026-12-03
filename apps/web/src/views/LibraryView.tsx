@@ -23,7 +23,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
     for (const file of Array.from(files)) {
       try {
         const got = await importAnyFile(file);
-        lib.upsertMany(got.songs);
+        lib.addImported(got.songs);
         if (got.setlist) {
           const sl = got.setlist;
           lib.setSetlists((ls) => [...ls.filter((l) => l.id !== sl.id), sl]);

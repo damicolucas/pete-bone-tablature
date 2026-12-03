@@ -1,4 +1,4 @@
-import { parseArrangement, type Arrangement } from '@pbtab/core';
+import { mergeDraftVoices, parseArrangement, type Arrangement } from '@pbtab/core';
 import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
 import { useCallback, useEffect, useState } from 'react';
 import { idbAvailable, idbGet, idbSet } from './idb';
@@ -92,11 +92,34 @@ export function useLibrary() {
     const unique = [...new Map(items.map((i) => [i.id, i])).values()];
     setSongs((list) => [...list.filter((x) => !unique.some((i) => i.id === x.id)), ...unique]);
   }, []);
+  /**
+   * Junta o que veio de importação: caderno (ritmo provisório) de uma música que já
+   * existe ganha só a voz que falta (trombone + trompete viram uma música só);
+   * se a voz já existe, mantém a da biblioteca. O resto substitui pelo id.
+   */
+  const addImported = useCallback((items: Arrangement[]) => {
+    setSongs((list) => {
+      let out = [...list];
+      for (const a of items) {
+        const i = out.findIndex((x) => x.id === a.id);
+        const old = out[i];
+        if (old && a.rhythmPending) {
+          const missing = a.voices.filter((v) => !old.voices.some((o) => o.instrument === v.instrument));
+          let merged = old;
+          for (const v of missing) merged = mergeDraftVoices(merged, { ...a, voices: [v], rhythmPending: a.rhythmPending.filter((p) => p.voiceId === v.id) });
+          out[i] = merged;
+          continue;
+        }
+        out = i >= 0 ? out.map((x, k) => (k === i ? a : x)) : [...out, a];
+      }
+      return out;
+    });
+  }, []);
   const remove = useCallback((id: string) => {
     setSongs((list) => list.filter((x) => x.id !== id));
     setSetlists((ls) => ls.map((l) => ({ ...l, items: l.items.filter((i) => i.arrangementId !== id) })));
   }, []);
 
-  return { songs, setlists, setSetlists, sources, setSources, upsert, upsertMany, remove, ready };
+  return { songs, setlists, setSetlists, sources, setSources, upsert, upsertMany, addImported, remove, ready };
 }
 export type Library = ReturnType<typeof useLibrary>;

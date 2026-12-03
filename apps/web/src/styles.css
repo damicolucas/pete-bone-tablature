@@ -268,3 +268,20 @@ code { font: 500 0.92em/1.2 ui-monospace, Menlo, monospace; background: color-mi
   .print-view.landscape .page { width: 297mm; height: 210mm; }
   .print-view.landscape .page svg { width: 297mm; height: 210mm; }
 }
+
+/* ritmo por toque */
+.warn-box { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: 10px; padding: 10px 12px; align-items: center; }
+.warn-box .grow { flex: 1 1 240px; }
+.remarks { font-size: 14px; color: var(--muted); }
+.remarks summary { cursor: pointer; font-weight: 600; }
+.remarks ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.rhythm { gap: 12px; }
+.rt-audio { width: 100%; }
+button.big { padding: 16px; font-size: 18px; }
+.tap-pad { display: grid; place-items: center; gap: 6px; min-height: 180px; width: 100%; border-radius: 16px; border: 2px dashed var(--line); background: var(--bg); touch-action: none; user-select: none; -webkit-user-select: none; }
+.tap-pad.on { background: color-mix(in srgb, var(--hl) 22%, var(--surface)); border-style: solid; border-color: var(--hl); }
+.tap-next { font-size: 64px; line-height: 1; }
+.tap-strip { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 18px; }
+.tap-strip span { opacity: 0.45; padding: 0 2px; border-radius: 4px; }
+.tap-strip span.did { opacity: 1; }
+.tap-strip span.cur { opacity: 1; outline: 2px solid var(--hl); }

@@ -116,4 +116,14 @@ describe('ritmo por toque', () => {
     const played = expandNotes(b, b.voices[0]!);
     expect(played.length).toBeGreaterThan(0);
   });
+
+  it('marcação pela metade: o resto segue em fila e o trecho continua provisório', () => {
+    const a = draftArrangement(turmaBone).arrangement;
+    const A = a.sections.find((s) => s.name === 'A')!;
+    const b = applyRhythm(a, a.voices[0]!.id, A.id, [{ start: 0, dur: 960 }]);
+    const ns = b.voices[0]!.notes.filter((n) => b.sections.find((s) => s.id === A.id)!.bars.some((x) => x.id === n.bar));
+    expect(ns.map((n) => n.start).slice(0, 3)).toEqual([0, 0, 240]); // 2º compasso começa com as que faltam
+    expect(b.rhythmPending!.some((p) => p.sectionId === A.id)).toBe(true);
+    expect(validateBars(b).filter((i) => i.code === 'overlap')).toEqual([]);
+  });
 });

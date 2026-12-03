@@ -31,6 +31,9 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   const [allVoices, setAllVoices] = useState(false);
   const [part, setPart] = useState('all');
   const [added, setAdded] = useState<string | null>(null);
+  const [editPanel, setEditPanel] = useState<'rhythm' | undefined>(undefined);
+  const [editKey, setEditKey] = useState(0);
+  const pending = song.rhythmPending ?? [];
   const [names, setNames] = useState(() => pref('pbtab.names'));
   const [showStaff, setShowStaff] = useState(() => pref('pbtab.staff'));
   const cardRef = useRef<HTMLDivElement>(null);
@@ -81,8 +84,29 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
         </nav>
       </header>
 
+      {pending.length > 0 && (
+        <div className="warn-box row">
+          <span className="grow">
+            <b>Ritmo provisório</b> (veio do caderno, cada número vale uma colcheia):{' '}
+            {pending.map((p) => `${song.sections.find((s) => s.id === p.sectionId)?.name ?? '?'} · ${song.voices.find((v) => v.id === p.voiceId)?.name ?? '?'}`).join(', ')}.
+          </span>
+          <button className="primary" onClick={() => (stop(), setEditPanel('rhythm'), setEditKey((k) => k + 1), setTab('edit'))}>
+            Marcar o ritmo
+          </button>
+        </div>
+      )}
+      {song.remarks?.length ? (
+        <details className="remarks">
+          <summary>Anotações do cartão</summary>
+          <ul>
+            {song.remarks.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
       {tab === 'edit' ? (
-        <EditorView song={song} onChange={lib.upsert} />
+        <EditorView key={editKey} song={song} onChange={lib.upsert} startPanel={editPanel} />
       ) : (
         <>
           <section className="player" aria-label="Tocar">

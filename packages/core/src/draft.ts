@@ -273,16 +273,18 @@ export function applyRhythm(
     return { index: (pickup ? 1 : 0) + Math.floor(rel / barLen), start: rel % barLen };
   };
   const placed: NoteEvent[] = [];
+  let end = 0;
   mine.forEach((n, i) => {
-    const tm = timings[i];
-    if (!tm) return void placed.push(n);
+    // notas que ainda não foram marcadas seguem em fila depois da última marcada
+    const tm = timings[i] ?? { start: end, dur: n.dur };
+    end = tm.start + tm.dur;
     const p = place(tm.start);
     while (section.bars.length <= p.index) section.bars.push({ id: id('b') });
     placed.push({ ...n, bar: section.bars[p.index]!.id, start: p.start, dur: tm.dur });
   });
   const ids = new Set(mine.map((n) => n.id));
   voice.notes = [...voice.notes.filter((n) => !ids.has(n.id)), ...placed];
-  out.rhythmPending = (out.rhythmPending ?? []).filter((p) => !(p.voiceId === voiceId && p.sectionId === sectionId));
-  if (!out.rhythmPending.length) delete out.rhythmPending;
+  if (timings.length >= mine.length) out.rhythmPending = (out.rhythmPending ?? []).filter((p) => !(p.voiceId === voiceId && p.sectionId === sectionId));
+  if (out.rhythmPending && !out.rhythmPending.length) delete out.rhythmPending;
   return out;
 }

@@ -25,7 +25,7 @@ export function SourcesPanel({ lib }: { lib: Library }) {
   const dirInput = useRef<HTMLInputElement>(null);
 
   const apply = (r: Awaited<ReturnType<typeof syncEntries>>, label: string) => {
-    if (r.songs.length) lib.upsertMany(r.songs);
+    if (r.songs.length) lib.addImported(r.songs);
     if (r.setlists.length) lib.setSetlists((ls) => [...ls.filter((l) => !r.setlists.some((n) => n.id === l.id)), ...r.setlists]);
     const added = [...new Set(r.added)];
     const parts = [
