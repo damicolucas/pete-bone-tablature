@@ -10,6 +10,7 @@ App para criar, ouvir e imprimir tablaturas de fanfarra no método de posições
 | --- | --- |
 | 0 – Fundação (`packages/core`) | ✅ modelo por compasso, tabelas, escolha de posição, validação, forma |
 | 1 – MVP | 🟡 cartão de lira (`packages/card`) e app web de testes (`apps/web`: cartão, player, folha A4, importar/exportar). Próximos: editor e repertório |
+| 2 – Importação | 🟡 PDF gerado por programa de partitura (`packages/pdf-import`). Próximo: MusicXML |
 
 ## Desenvolvimento
 

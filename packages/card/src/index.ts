@@ -194,13 +194,22 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
         break;
       case 'hold': {
         const start = isContinuation(l, it) ? X(it.x0) + L * 0.04 : holdStart(l, it, X(it.x0), half, glyphW);
-        const end = Math.min(X(it.x1) + half - glyphW * 0.75, X(l.width) - L * 0.05);
+        // termina antes do número seguinte, que fica no meio da casa dele
+        const nextNote = l.items.find((i): i is Extract<LineItem, { kind: 'note' }> => i.kind === 'note' && i.x === it.x1);
+        const nextHalf = nextNote ? (nextNote.slot * sx) / 2 : half;
+        const end = Math.min(X(it.x1) + nextHalf - glyphW * 0.75, X(l.width) - L * 0.05);
         if (end > start) out += `<line x1="${r2(start)}" y1="${r2(holdY)}" x2="${r2(end)}" y2="${r2(holdY)}" stroke="${INK}" stroke-width="${r2(L * 0.035)}"/>`;
         break;
       }
       case 'note':
         // data-note permite ao app destacar a nota que está tocando
-        out += `<g data-note="${esc(it.noteId)}">` + noteGlyphs(X(it.x), X(it.x) + half, numY, it.options, f.note) + '</g>';
+        {
+          // número centrado na casa; casa estreita (semicolcheia, quiáltera) diminui o número até 65%
+          const slotW = it.slot * sx;
+          const need = (it.options.length + (it.options.length - 1) * 0.56) * (it.options.length > 1 ? ALT_SCALE : 1) * glyphW;
+          const k = Math.max(0.65, Math.min(1, (slotW * 1.15) / need));
+          out += `<g data-note="${esc(it.noteId)}">` + noteGlyphs(X(it.x), X(it.x) + slotW / 2, numY, it.options, f.note * k) + '</g>';
+        }
         break;
     }
   }
@@ -210,7 +219,7 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
 /** Traço começa logo depois do número (ou do grupo a/b). */
 function holdStart(l: CardLine, h: Extract<LineItem, { kind: 'hold' }>, slotLeft: number, half: number, glyphW: number): number {
   const n = l.items.find((i): i is Extract<LineItem, { kind: 'note' }> => i.kind === 'note' && i.noteId === h.noteId && i.x === h.x0);
-  if (!n || n.options.length === 1) return slotLeft + half + glyphW * 0.95;
+  if (!n || n.options.length === 1) return slotLeft + Math.min(half, (n?.slot ?? 240) * (half / 120) / 2) + glyphW * 0.95;
   const width = (n.options.length + (n.options.length - 1) * 0.56) * ALT_SCALE * glyphW; // largura do grupo
   return slotLeft + glyphW * 0.16 + width + glyphW * 0.45;
 }
@@ -309,6 +318,6 @@ function text(
 ): string {
   const len = o.fit ? ` textLength="${r2(o.fit)}" lengthAdjust="spacingAndGlyphs"` : '';
   // título longo (ou fonte de reserva mais larga): comprime para caber na faixa
-  const fitAttr = o.fit && s.length * size * 0.38 > o.fit ? len : '';
+  const fitAttr = o.fit && s.length * size * 0.48 > o.fit ? len : '';
   return `<text x="${r2(x)}" y="${r2(y)}" font-family="${esc(o.family)}" font-size="${r2(size)}" font-weight="${o.weight ?? 400}" fill="${o.fill ?? INK}" text-anchor="${o.anchor ?? 'start'}"${fitAttr}>${esc(s)}</text>`;
 }

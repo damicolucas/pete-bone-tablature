@@ -1,10 +1,13 @@
-import { LYRE_CARD, renderCardSvg, renderSheetSvg } from '@pbtab/card';
+import { A4, LYRE_CARD, renderCardSvg, renderSheetSvg } from '@pbtab/card';
 import { layoutCard, lineCount, validateBars, type Arrangement } from '@pbtab/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from './audio';
 import { downloadArrangement, loadLibrary, readArrangementFile, saveLibrary } from './library';
+import { importPdfFile } from './pdf';
+import type { ImportResult } from '@pbtab/pdf-import';
 
 type View = 'card' | 'sheet';
+type Size = 'lyre' | 'a4';
 
 /** "A (2ª vez)" para cada item da forma. */
 function formOptions(arr: Arrangement) {
@@ -34,6 +37,9 @@ export function App() {
   const [copies, setCopies] = useState(4);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [size, setSize] = useState<Size>('lyre');
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<(ImportResult & { file: string }) | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<Set<string>>(new Set());
 
@@ -54,8 +60,9 @@ export function App() {
   useEffect(() => () => player.stop(), [player]);
 
   const layout = useMemo(() => layoutCard(arr, voice.id), [arr, voice.id]);
-  const card = useMemo(() => renderCardSvg(layout), [layout]);
-  const sheet = useMemo(() => (view === 'sheet' ? renderSheetSvg(Array(copies).fill(layout)) : null), [view, copies, layout]);
+  const card = useMemo(() => renderCardSvg(layout, size === 'a4' ? A4 : LYRE_CARD), [layout, size]);
+  const lyreFits = useMemo(() => (size === 'lyre' ? card.fits : renderCardSvg(layout, LYRE_CARD).fits), [card, layout, size]);
+  const sheet = useMemo(() => (view === 'sheet' ? (size === 'a4' ? { svg: card.svg } : renderSheetSvg(Array(copies).fill(layout))) : null), [view, copies, layout, size, card]);
   const issues = useMemo(() => validateBars(arr), [arr]);
   const lines = lineCount(voice);
   const parts = useMemo(() => formOptions(arr), [arr]);
@@ -82,16 +89,32 @@ export function App() {
 
   const onImport = async (file: File | undefined) => {
     if (!file) return;
+    setBusy(true);
     try {
-      const imported = await readArrangementFile(file);
+      const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+      let imported: Arrangement;
+      if (isPdf) {
+        const r = await importPdfFile(file);
+        imported = r.arrangement;
+        setReport({ ...r, file: file.name });
+      } else {
+        imported = await readArrangementFile(file);
+        setReport(null);
+      }
       const next = [...library.filter((a) => a.id !== imported.id), imported];
       setLibrary(next);
       saveLibrary(next);
       setError(null);
+      stop();
       setSongId(imported.id);
       setVoiceId(imported.voices[0]!.id);
+      setPart('all');
+      setLine(1);
+      if (!renderCardSvg(layoutCard(imported, imported.voices[0]!.id), LYRE_CARD).fits) setSize('a4');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Não consegui ler esse arquivo.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -179,17 +202,28 @@ export function App() {
         </button>
       </nav>
 
+      <div className="row sizes" role="group" aria-label="Tamanho">
+        <button className={size === 'lyre' ? 'on' : ''} onClick={() => setSize('lyre')}>
+          Cartão de lira
+        </button>
+        <button className={size === 'a4' ? 'on' : ''} onClick={() => setSize('a4')}>
+          A4 inteiro
+        </button>
+      </div>
+      {size === 'lyre' && !lyreFits && (
+        <p className="warn">Esta música não cabe legível no cartão de lira (números com menos de 2,6 mm). Use A4 inteiro ou divida em partes.</p>
+      )}
+
       {view === 'card' ? (
         <section className="stage">
           <div className="card" ref={cardRef} dangerouslySetInnerHTML={{ __html: card.svg }} />
           <p className="meta">
-            Cartão de lira {LYRE_CARD.widthMm.toFixed(1).replace('.', ',')} × 10 cm · números com {card.noteMm.toFixed(1).replace('.', ',')} mm
-            {card.fits ? '' : ' · pequeno demais para ler no instrumento'}
+            {size === 'a4' ? 'A4 inteiro' : `Cartão de lira ${LYRE_CARD.widthMm.toFixed(1).replace('.', ',')} × 10 cm`} · números com {card.noteMm.toFixed(1).replace('.', ',')} mm
           </p>
         </section>
       ) : (
         <section className="stage">
-          <div className="row">
+          <div className="row" hidden={size === 'a4'}>
             <label className="field">
               <span>Cópias por folha</span>
               <select id="copies" value={copies} onChange={(e) => setCopies(Number(e.target.value))}>
@@ -202,7 +236,28 @@ export function App() {
             </label>
           </div>
           <div className="sheet" dangerouslySetInnerHTML={{ __html: sheet?.svg ?? '' }} />
-          <p className="meta">4 cartões por A4, com marcas de corte. Para imprimir, abra o app instalado ou no navegador e use Imprimir.</p>
+          <p className="meta">{size === 'a4' ? 'Uma página A4 por voz.' : '4 cartões por A4, com marcas de corte.'} Para imprimir, use o app publicado no GitHub Pages.</p>
+        </section>
+      )}
+
+      {report && report.arrangement.id === arr.id && (
+        <section className="panel">
+          <h2>Importado de PDF</h2>
+          <p className="hint">
+            {report.file}: {report.summary.bars} compassos, {report.summary.notes} notas, {report.summary.instrument}
+            {report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela do trompete)' : ''}. Seções: {report.summary.sections.join(', ')}.
+          </p>
+          {report.issues.length === 0 ? (
+            <p className="ok">Todos os compassos fecharam. Confira as notas com a partitura antes de imprimir.</p>
+          ) : (
+            <ul className="issues">
+              {report.issues.map((i, k) => (
+                <li key={k} className="warning">
+                  {i.message}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
 
@@ -225,13 +280,13 @@ export function App() {
         <h2>Arquivos</h2>
         <div className="row">
           <label className="file">
-            <input id="import" type="file" accept=".json,application/json" onChange={(e) => void onImport(e.target.files?.[0])} />
-            Importar .pbtab.json
+            <input id="import" type="file" accept=".pdf,application/pdf,.json,application/json" disabled={busy} onChange={(e) => void onImport(e.target.files?.[0])} />
+            {busy ? 'Lendo partitura…' : 'Importar PDF ou .pbtab.json'}
           </label>
           <button onClick={() => downloadArrangement(arr)}>Exportar esta música</button>
         </div>
         {error && <p className="error">{error}</p>}
-        <p className="hint">Próxima etapa: editor para escrever músicas novas e repertório com a ordem das músicas.</p>
+        <p className="hint">PDF: só os gerados por programa de partitura (Sibelius, MuseScore, Finale). Foto ou PDF escaneado ainda não. Próximas etapas: MusicXML, editor e repertório.</p>
       </section>
     </div>
   );

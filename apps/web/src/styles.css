@@ -60,7 +60,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 28px; }
 .hint { margin: 0; font-size: 14px; color: var(--muted); }
 .tabs { display: flex; gap: 6px; }
 .tabs button { flex: 0 0 auto; }
-.tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.tabs button.on, .sizes button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.warn { margin: 0; color: var(--warn); font-weight: 600; }
 .stage { display: grid; gap: 10px; justify-items: center; }
 .card { width: min(100%, 520px); }
 .card svg, .sheet svg { display: block; width: 100%; height: auto; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08), 0 12px 32px -20px rgba(0, 0, 0, 0.55); }

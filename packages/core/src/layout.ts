@@ -15,7 +15,11 @@ export type LineItem =
   | { kind: 'barNumber'; x: Ticks; label: string }
   | { kind: 'meter'; x: Ticks; label: string }
   /** `options[0]` é a principal; as demais são alternativas `a/b`. null = fora da extensão. */
-  | { kind: 'note'; x: Ticks; noteId: string; options: (Fingering | null)[] }
+  /**
+   * `slot` = espaço da casa da nota (até a próxima nota ou o fim do compasso, no máximo uma colcheia).
+   * O desenho centraliza o número na casa e o diminui quando a casa é estreita (semicolcheias, quiálteras).
+   */
+  | { kind: 'note'; x: Ticks; slot: Ticks; noteId: string; options: (Fingering | null)[] }
   | { kind: 'hold'; x0: Ticks; x1: Ticks; noteId: string }
   | { kind: 'bracket'; x0: Ticks; x1: Ticks; label: string };
 
@@ -151,7 +155,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
         let px = pickupWidth - pickupLen;
         for (const bar of pickups) {
           const r = resolved.get(bar.id)!;
-          placeNotes(items, notesByBar.get(bar.id), px, lineWidth, fingerings, voice.instrument, (c) => (carry = c));
+          placeNotes(items, notesByBar.get(bar.id), px, r.length, lineWidth, fingerings, voice.instrument, (c) => (carry = c));
           px += r.length;
         }
       }
@@ -181,7 +185,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
         items.push({ kind: 'barline', x: p.x0, style: isFirstBody && s.endings?.length ? 'repeat-start' : 'single' });
         items.push({ kind: 'barNumber', x: p.x0, label: String(p.r.number) });
         if (p.r.meterChanged && !isFirstBody) items.push({ kind: 'meter', x: p.x0, label: meterLabel(p.r.meter) });
-        placeNotes(items, notesByBar.get(p.bar.id), p.x0, lineWidth, fingerings, voice.instrument, (c) => (carry = c));
+        placeNotes(items, notesByBar.get(p.bar.id), p.x0, p.r.length, lineWidth, fingerings, voice.instrument, (c) => (carry = c));
       }
 
       const lastPlaced = placed.at(-1);
@@ -248,22 +252,26 @@ function placeNotes(
   items: LineItem[],
   notes: NoteEvent[] | undefined,
   x0: Ticks,
+  barLength: Ticks,
   lineWidth: Ticks,
   fingerings: ReturnType<typeof toFingering>,
   instrument: Instrument,
   setCarry: (c: { noteId: string; remaining: Ticks } | null) => void,
 ) {
-  for (const n of notes ?? []) {
+  const list = notes ?? [];
+  list.forEach((n, i) => {
     const main = fingerings.get(n.id)?.cell;
     const options = [fing(main), ...(n.alternatives ?? []).map((p) => fing(altCell(p, instrument, main)))];
     const x = x0 + n.start;
-    items.push({ kind: 'note', x, noteId: n.id, options });
+    const next = list[i + 1]?.start ?? barLength;
+    const slot = Math.max(1, Math.min(SUB, next - n.start, barLength - n.start));
+    items.push({ kind: 'note', x, slot, noteId: n.id, options });
     if (n.dur > SUB) {
       const end = x + n.dur;
       items.push({ kind: 'hold', x0: x, x1: Math.min(end, lineWidth), noteId: n.id });
       if (end > lineWidth) setCarry({ noteId: n.id, remaining: end - lineWidth });
     }
-  }
+  });
 }
 
 const RANK: Record<BarlineStyle, number> = { single: 0, 'repeat-start': 1, 'repeat-end': 2, final: 3 };

@@ -72,7 +72,7 @@ Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 
 | --- | --- | --- |
 | 0 – Fundação | Modelo, tabelas, `toFingering`, validação, (de)serialização | Turma do Funil existe como JSON e passa nos testes ✅ |
 | 1 – MVP | Editor em grade, vozes, player, cartão PDF, compartilhar | Um integrante monta uma música nova e imprime o cartão |
-| 2 – Importação | MusicXML e MIDI → vozes com posições automáticas | Partitura do MuseScore vira tablatura revisável em < 5 min |
+| 2 – Importação | PDF de programa de partitura ✅ e MusicXML/MIDI → vozes com posições automáticas | Partitura baixada da internet vira tablatura revisável em < 5 min |
 | 3 – Educação | Partitura sincronizada, lições, quizzes | Quem só lê tablatura identifica figuras rítmicas básicas |
 | 4 – Extras | Contas/biblioteca compartilhada, OMR, edição colaborativa | Decidir após uso real |
 
@@ -112,7 +112,8 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 2. `validateBars` — compasso a compasso contra a fórmula daquele compasso; sobreposição na execução real (inclui ligaduras e casas). ✅
 3. `expandForm` — forma → linha do tempo: 1ª casa quando a seção se repete em seguida, senão 2ª; anacruse não toca na repetição imediata. ✅
 4. `layoutCard` — modelo → primitivas de desenho por linha (régua, números, traços, barras, casas, anacruse, continuação de ligadura). ✅ Desenho em SVG em `packages/card` (`renderCardSvg`, `renderSheetSvg`). ✅
-5. `importScore` — MusicXML/MIDI → arranjo. (fase 2)
+5. `importPdf` — PDF gerado por programa de partitura (Sibelius, MuseScore, Finale) → arranjo, no navegador: pdf.js extrai símbolos da fonte musical e traços; o importador reconhece pautas, barras, alturas (clave, armadura, acidentes), duração (cabeça, vigas, bandeirolas, pontos, quiálteras), ligaduras de prolongamento, fórmulas, andamentos e nomes de seção, e avisa compassos que não fecham e acordes. ✅ (`packages/pdf-import`)
+6. `importMusicXml` — MusicXML/MIDI → arranjo. (fase 2, mesma prioridade do PDF)
 
 ## Perguntas em aberto
 
