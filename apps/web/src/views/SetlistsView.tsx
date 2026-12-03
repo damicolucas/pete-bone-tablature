@@ -1,7 +1,181 @@
-import type { Library } from '../store';
+import { meterLabel, type Arrangement } from '@pbtab/core';
+import { useState } from 'react';
+import { downloadSetlist, moveItem } from '../library';
+import type { Library, Setlist } from '../store';
+import { ConfirmButton, Field } from '../ui';
 import type { PrintJob } from './PrintView';
 
-/** Repertórios: listas com a ordem das músicas (etapa 6). */
-export function SetlistsView(_: { lib: Library; onOpen: (id: string) => void; onPrint: (job: PrintJob) => void }) {
-  return <p className="hint">Em construção.</p>;
+/** Repertórios: listas com nome e a ordem em que a fanfarra toca. */
+export function SetlistsView({ lib, onOpen, onPrint }: { lib: Library; onOpen: (id: string) => void; onPrint: (job: PrintJob) => void }) {
+  const [selId, setSelId] = useState<string | null>(() => lib.setlists[0]?.id ?? null);
+  const sel = lib.setlists.find((s) => s.id === selId) ?? null;
+  const [newName, setNewName] = useState('');
+
+  const update = (s: Setlist) => lib.setSetlists((ls) => ls.map((l) => (l.id === s.id ? s : l)));
+  const create = () => {
+    const name = newName.trim() || `Repertório ${lib.setlists.length + 1}`;
+    const s: Setlist = { id: `rep-${Date.now().toString(36)}`, name, items: [] };
+    lib.setSetlists((ls) => [...ls, s]);
+    setSelId(s.id);
+    setNewName('');
+  };
+
+  return (
+    <div className="setlists">
+      <header className="row lib-head">
+        <h1>Repertórios</h1>
+        <span className="hint">A ordem das músicas numa apresentação. Imprime os cartões de uma voz já numerados.</span>
+      </header>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          create();
+        }}
+      >
+        <Field label="Novo repertório" grow>
+          <input id="new-setlist" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Carnaval 2027, HONK, ensaio…" />
+        </Field>
+        <button className="primary" type="submit">
+          + Criar
+        </button>
+      </form>
+
+      {lib.setlists.length > 0 && (
+        <nav className="tabs wrap" aria-label="Repertórios">
+          {lib.setlists.map((s) => (
+            <button key={s.id} className={s.id === selId ? 'on' : ''} onClick={() => setSelId(s.id)}>
+              {s.name} <small>({s.items.length})</small>
+            </button>
+          ))}
+        </nav>
+      )}
+      {!lib.setlists.length && <p className="hint">Nenhum repertório ainda. Crie um e adicione as músicas na ordem do show. Para receber o de outra pessoa, importe o arquivo dele em Músicas.</p>}
+
+      {sel && <SetlistEditor key={sel.id} setlist={sel} songs={lib.songs} onChange={update} onOpen={onOpen} onPrint={onPrint} onDelete={() => (lib.setSetlists((ls) => ls.filter((l) => l.id !== sel.id)), setSelId(lib.setlists.find((l) => l.id !== sel.id)?.id ?? null))} />}
+    </div>
+  );
+}
+
+function SetlistEditor({ setlist, songs, onChange, onOpen, onPrint, onDelete }: { setlist: Setlist; songs: Arrangement[]; onChange: (s: Setlist) => void; onOpen: (id: string) => void; onPrint: (job: PrintJob) => void; onDelete: () => void }) {
+  const [add, setAdd] = useState('');
+  const [drag, setDrag] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const items = setlist.items.map((i) => ({ ...i, song: songs.find((s) => s.id === i.arrangementId) })).filter((i): i is typeof i & { song: Arrangement } => !!i.song);
+  const voiceNames = [...new Set(items.flatMap((i) => i.song.voices.map((v) => v.name)))];
+  const [voiceName, setVoiceName] = useState(voiceNames[0] ?? '');
+  const voice = voiceNames.includes(voiceName) ? voiceName : (voiceNames[0] ?? '');
+  const [size, setSize] = useState<'lyre' | 'a4'>('lyre');
+  const available = [...songs].sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
+
+  const setItems = (list: { arrangementId: string }[]) => onChange({ ...setlist, items: list.map((i) => ({ arrangementId: i.arrangementId })) });
+  const move = (from: number, to: number) => setItems(moveItem(setlist.items, from, to));
+  const missing = items.filter((i) => !i.song.voices.some((v) => v.name === voice));
+
+  return (
+    <section className="panel">
+      <div className="row">
+        <Field label="Nome" grow>
+          <input id="setlist-name" value={setlist.name} onChange={(e) => onChange({ ...setlist, name: e.target.value })} />
+        </Field>
+        <ConfirmButton label="Apagar repertório" confirm={`Apagar “${setlist.name}”? As músicas continuam na biblioteca.`} danger onConfirm={onDelete} />
+      </div>
+
+      <ol className="set-items" onDragLeave={() => setOver(null)}>
+        {items.map((it, i) => (
+          <li
+            key={`${it.arrangementId}-${i}`}
+            className={`${drag === i ? 'dragging' : ''} ${over === i && drag !== null && drag !== i ? 'over' : ''}`}
+            draggable
+            onDragStart={(e) => (setDrag(i), e.dataTransfer.setData('text/plain', String(i)), (e.dataTransfer.effectAllowed = 'move'))}
+            onDragOver={(e) => (e.preventDefault(), setOver(i))}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (drag !== null) move(drag, i);
+              setDrag(null);
+              setOver(null);
+            }}
+            onDragEnd={() => (setDrag(null), setOver(null))}
+          >
+            <span className="grip" aria-hidden>
+              ⋮⋮
+            </span>
+            <b className="num">{i + 1}</b>
+            <button className="link grow" onClick={() => onOpen(it.song.id)}>
+              <strong>{it.song.title}</strong>
+              <span className="hint">
+                {meterLabel(it.song.meter)} · {Math.round(it.song.tempoBpm)} bpm · {it.song.voices.map((v) => v.name).join(', ')}
+              </span>
+            </button>
+            <button aria-label={`Subir ${it.song.title}`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+              ↑
+            </button>
+            <button aria-label={`Descer ${it.song.title}`} disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>
+              ↓
+            </button>
+            <button aria-label={`Tirar ${it.song.title} do repertório`} onClick={() => setItems(setlist.items.filter((_, k) => k !== i))}>
+              ✕
+            </button>
+          </li>
+        ))}
+      </ol>
+      {!items.length && <p className="hint">Lista vazia. Adicione as músicas abaixo, na ordem do show; depois é só arrastar (ou usar ↑ ↓) para reorganizar.</p>}
+
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!add) return;
+          setItems([...setlist.items, { arrangementId: add }]);
+          setAdd('');
+        }}
+      >
+        <Field label="Adicionar música" grow>
+          <select id="setlist-add" value={add} onChange={(e) => setAdd(e.target.value)}>
+            <option value="">Escolha…</option>
+            {available.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+                {setlist.items.some((i) => i.arrangementId === s.id) ? ' (já está)' : ''}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <button type="submit" disabled={!add}>
+          Adicionar
+        </button>
+      </form>
+
+      {items.length > 0 && (
+        <>
+          <h2>Imprimir</h2>
+          <div className="row">
+            <Field label="Voz">
+              <select id="setlist-voice" value={voice} onChange={(e) => setVoiceName(e.target.value)}>
+                {voiceNames.map((n) => (
+                  <option key={n}>{n}</option>
+                ))}
+              </select>
+            </Field>
+            <div className="row sizes" role="group" aria-label="Tamanho">
+              <button className={size === 'lyre' ? 'on' : ''} onClick={() => setSize('lyre')}>
+                Cartões de lira (4 por folha)
+              </button>
+              <button className={size === 'a4' ? 'on' : ''} onClick={() => setSize('a4')}>
+                A4 inteiro
+              </button>
+            </div>
+            <button className="primary" onClick={() => onPrint({ songs: items.map((i) => i.song), voiceName: voice, size, numbered: true, title: setlist.name })}>
+              Imprimir {items.length} cartão(ões) numerados
+            </button>
+          </div>
+          {missing.length > 0 && <p className="hint">Sem a voz “{voice}”: {missing.map((m) => m.song.title).join(', ')} — sai a voz do mesmo instrumento ou a 1ª.</p>}
+          <div className="row">
+            <button onClick={() => downloadSetlist(setlist, songs)}>Exportar repertório (com as músicas)</button>
+            <span className="hint">Quem receber importa o arquivo em Músicas e ganha a lista e as músicas.</span>
+          </div>
+        </>
+      )}
+    </section>
+  );
 }

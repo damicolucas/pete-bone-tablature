@@ -1,6 +1,6 @@
 import { createArrangement, meterLabel, type Arrangement, type ImportResult, type Instrument } from '@pbtab/core';
 import { useState } from 'react';
-import { readArrangementFile } from '../library';
+import { readLibraryFile } from '../library';
 import { importMusicXmlFile, importPdfFile, kindOf } from '../pdf';
 import type { Library } from '../store';
 import { ConfirmButton, Field, METERS, parseMeter } from '../ui';
@@ -8,6 +8,7 @@ import { ConfirmButton, Field, METERS, parseMeter } from '../ui';
 export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen: (id: string, edit?: boolean) => void; onImported: (r: (ImportResult & { file: string }) | null, a: Arrangement) => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [creating, setCreating] = useState(false);
   const songs = [...lib.songs].sort((a, b) => a.title.localeCompare(b.title, 'pt-BR')).filter((s) => !q || `${s.title} ${s.ensemble ?? ''} ${s.artist ?? ''}`.toLowerCase().includes(q.toLowerCase()));
@@ -18,13 +19,18 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
     setError(null);
     let last: { r: (ImportResult & { file: string }) | null; a: Arrangement } | null = null;
     const problems: string[] = [];
+    const imported: string[] = [];
     for (const file of Array.from(files)) {
       try {
         const kind = kindOf(file);
         if (kind === 'pbtab') {
-          const a = await readArrangementFile(file);
-          lib.upsert(a);
-          last = { r: null, a };
+          const got = await readLibraryFile(file);
+          lib.upsertMany(got.songs);
+          if (got.setlist) {
+            const s = got.setlist;
+            lib.setSetlists((ls) => [...ls.filter((l) => l.id !== s.id), s]);
+            imported.push(`Repertório “${s.name}” com ${got.songs.length} música(s) — veja em Repertórios.`);
+          } else last = { r: null, a: got.songs[0]! };
         } else {
           const r = kind === 'pdf' ? await importPdfFile(file) : await importMusicXmlFile(file);
           lib.upsert(r.arrangement);
@@ -35,6 +41,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
       }
     }
     setBusy(false);
+    setNotice(imported.length ? imported.join('\n') : null);
     if (problems.length) setError(problems.join('\n'));
     if (last && files.length === 1) onImported(last.r, last.a);
   };
@@ -58,6 +65,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
         </Field>
       </div>
       {error && <p className="error pre">{error}</p>}
+      {notice && <p className="ok pre">{notice}</p>}
       {creating && <NewSong onCreate={(a) => (lib.upsert(a), setCreating(false), onOpen(a.id, true))} defaultEnsemble={lib.songs.find((s) => s.ensemble)?.ensemble} />}
       <ul className="song-list">
         {songs.map((s) => (

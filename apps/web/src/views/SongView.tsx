@@ -30,6 +30,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   const [allVoices, setAllVoices] = useState(false);
   const [part, setPart] = useState('all');
   const [copies, setCopies] = useState(4);
+  const [added, setAdded] = useState<string | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const { playing, play, stop } = usePlayer(cardRef);
 
@@ -218,7 +219,28 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
             <div className="row">
               <button onClick={() => downloadArrangement(song)}>Exportar .pbtab.json</button>
               <button onClick={() => onShare(song)}>Copiar link para compartilhar</button>
+              {lib.setlists.length > 0 && (
+                <select
+                  id="to-setlist"
+                  aria-label="Adicionar ao repertório"
+                  value=""
+                  onChange={(e) => {
+                    const id = e.target.value;
+                    lib.setSetlists((ls) => ls.map((l) => (l.id === id ? { ...l, items: [...l.items, { arrangementId: song.id }] } : l)));
+                    setAdded(lib.setlists.find((l) => l.id === id)?.name ?? null);
+                  }}
+                >
+                  <option value="">+ Adicionar ao repertório…</option>
+                  {lib.setlists.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.name}
+                      {l.items.some((i) => i.arrangementId === song.id) ? ' (já está)' : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
+            {added && <p className="ok">Adicionada ao fim de “{added}”.</p>}
           </section>
         </>
       )}
