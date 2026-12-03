@@ -118,12 +118,29 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
       cues.push({ y: r.y, text: t.replace(/^[“"]|[”"]$/g, '') });
       continue;
     }
-    if (/^x\s*\d+$/i.test(t) || /^\d[ªº]?\.?$/.test(t)) {
+    // "x2" / "2x" ao lado do rótulo: repetição da seção (a forma já diz), não é rótulo
+    if (/^(x\s*\d+|\d+\s*x)$/i.test(t) || /^\d[ªº]?\.?$/.test(t)) {
       if (/^\d[ªº]?\.$/.test(t)) endingsSeen = true;
       continue;
     }
-    if (rt && rt.length <= 9 && right.length === r.glyphs.length && !/^x\s*\d/i.test(rt)) {
-      labels.push({ y: r.y, name: rt.replace(/\s*x\s*\d+$/i, '') });
+    // rótulo de seção: palavra curta ("A", "Intr.", "Solo", "FIM"), à esquerda ou à direita, às vezes com "2x"
+    const LABEL = /^([A-Za-zÀ-ú][A-Za-zÀ-ú0-9’'.]{0,8})(\s*(\d+\s*x|x\s*\d+))?$/i;
+    const m = LABEL.exec(t);
+    if (m && r.size >= 14 && !/^x\d*$/i.test(m[1]!)) {
+      labels.push({ y: r.y, name: m[1]! });
+      continue;
+    }
+    // "Intr. / Harm.A": a mesma linha serve para duas seções
+    if (rt && (rt.length <= 9 || /^[^/]{1,9}\s\/\s[^/]{1,9}$/.test(rt)) && right.length === r.glyphs.length && !/^x\s*\d/i.test(rt)) {
+      labels.push({ y: r.y, name: rt.replace(/\s*(x\s*\d+|\d+\s*x)$/i, '') });
+      continue;
+    }
+    const mr = LABEL.exec(rt);
+    if (mr && right.length < r.glyphs.length && r.size >= 14) {
+      labels.push({ y: r.y, name: mr[1]! });
+      const left = text(r.glyphs.filter((g) => g.x <= page.width * 0.6));
+      if (/^[“"]/.test(left)) cues.push({ y: r.y, text: left.replace(/^[“"]|[”"]$/g, '') });
+      else if (left.length > 2) remarks.push(left);
       continue;
     }
     if (t.length > 2) remarks.push(t);

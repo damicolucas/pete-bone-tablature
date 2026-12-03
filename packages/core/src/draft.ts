@@ -46,15 +46,23 @@ const norm = (s: string) =>
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
+    .replace(/\(.*?\)/g, '')
+    .replace(/[’`´]/g, "'")
+    .replace(/[^a-z0-9']/g, '');
 
 /** "Int", "Intr.", "Intro" e "Introdução" são a mesma seção. */
 export function sameSectionName(a: string, b: string): boolean {
+  // "Intr. / Harm.A": a mesma música com dois nomes; vale qualquer um
+  const as = a.split(/\s+\/\s+/);
+  const bs = b.split(/\s+\/\s+/);
+  if (as.length > 1 || bs.length > 1) return as.some((x) => bs.some((y) => sameSectionName(x, y)));
   const x = norm(a);
   const y = norm(b);
   if (x === y) return true;
-  if (x.length >= 3 && y.length >= 3) return x.startsWith(y.slice(0, 3)) && y.startsWith(x.slice(0, 3));
-  return false;
+  // A’ (A com variação) só bate com A’
+  if (x.includes("'") || y.includes("'")) return false;
+  // "int" ⊂ "intr" ⊂ "introducao": um é começo do outro (com pelo menos 3 letras)
+  return Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x));
 }
 
 /**
@@ -71,15 +79,38 @@ export function parseFormText(text: string, names: string[]): { form: string[]; 
     const starts = names.filter((n) => norm(n).length > 1 && norm(n).startsWith(norm(t)));
     return starts.length === 1 ? starts[0] : undefined;
   };
+  // medley: "BB: || A | B || P»BL || A ||" — o grupo vale para as seções seguintes ("BL-A")
+  let group = '';
+  const inGroup = (t: string) => (group ? find(`${group}-${t}`) : undefined);
   for (let raw of text.split('|')) {
     raw = raw.trim();
     if (!raw || /^[“"«]/.test(raw)) continue;
+    const g = /^([A-Za-zÀ-ú]{1,4})\s*:$/.exec(raw);
+    if (g) {
+      group = g[1]!;
+      continue;
+    }
+    const bridge = /»\s*([A-Za-zÀ-ú]{1,4})$/.exec(raw);
+    if (bridge) {
+      const hit = names.find((n) => n.replace(/\s/g, '').endsWith(`»${bridge[1]}`));
+      group = bridge[1]!;
+      if (hit) {
+        form.push(hit);
+        continue;
+      }
+    }
     const m = /^(.*?)\s*[.\s]?x\s*(\d+)$/i.exec(raw);
     const times = m ? Number(m[2]) : 1;
     const t = (m ? m[1]! : raw).replace(/\.$/, '').trim();
-    const hit = find(t);
+    const hit = inGroup(t) ?? find(t);
     if (hit) {
       for (let i = 0; i < times; i++) form.push(hit);
+      continue;
+    }
+    // "A A" ou "S V": várias seções separadas por espaço
+    const words = t.split(/\s+/);
+    if (words.length > 1 && words.every((w) => find(w))) {
+      for (let i = 0; i < times; i++) for (const w of words) form.push(find(w)!);
       continue;
     }
     // "AA", "BB", "CC": cada letra é uma seção
@@ -130,6 +161,8 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
         });
         t += dur;
       }
+      // a nota segurada no fim da linha ocupa os compassos seguintes: a próxima linha começa depois dela
+      while (bars.length < first + Math.ceil(t / barLen)) bars.push({ id: id('b') });
       if (!line.length || bars.length === first) bars.push({ id: id('b') });
     }
     if (!bars.length) bars.push({ id: id('b') });
@@ -179,16 +212,22 @@ export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrange
   for (let i = 2; out.voices.some((x) => x.id === vid); i++) vid = `${v.id}-${i}`;
   v.id = vid;
   const barMap = new Map<string, string>();
+  const used = new Set<string>();
   for (const os of other.sections) {
-    let target = out.sections.find((s) => sameSectionName(s.name, os.name));
+    // cada seção do arranjo recebe uma só do outro caderno (duas "A" num medley são seções diferentes)
+    let target = out.sections.find((s) => !used.has(s.id) && sameSectionName(s.name, os.name));
+    if (target) used.add(target.id);
     if (!target) {
       target = { id: uniqueSectionId(os.name, out.sections), name: os.name, bars: [], ...(os.cue ? { cue: os.cue } : {}) };
       out.sections.push(target);
     }
+    // ritmo provisório não entra na anacruse de um arranjo que já tem ritmo
+    const skip = target.bars[0]?.pickup && !os.bars[0]?.pickup ? 1 : 0;
     os.bars.forEach((b, i) => {
-      while (target!.bars.length <= i) target!.bars.push({ id: id('b') });
-      barMap.set(b.id, target!.bars[i]!.id);
+      while (target!.bars.length <= i + skip) target!.bars.push({ id: id('b') });
+      barMap.set(b.id, target!.bars[i + skip]!.id);
     });
+    if (!used.has(target.id)) used.add(target.id);
     if (!target.cue && os.cue) target.cue = os.cue;
     out.rhythmPending = [...(out.rhythmPending ?? []), ...(other.rhythmPending ?? []).filter((p) => p.sectionId === os.id).map(() => ({ voiceId: vid, sectionId: target!.id }))];
   }

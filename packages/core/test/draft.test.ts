@@ -35,6 +35,18 @@ describe('cadernos sem ritmo', () => {
     expect(parseFormText('|| AA | BB | C | “Tequila!” | A ||', names).form).toEqual(['A', 'A', 'B', 'B', 'C', 'A']);
     expect(parseFormText('|| Int.x4 | S | V | Int.x2 ||', names)).toEqual({ form: ['Intr.', 'Intr.', 'Intr.', 'Intr.', 'Solo', 'Verso', 'Intr.', 'Intr.'], unknown: [] });
     expect(parseFormText('|| A | Cantar AeB | B ||', names).unknown).toEqual(['Cantar AeB']);
+    expect(parseFormText('|| Int | A A | B ||', names).form).toEqual(['Intr.', 'A', 'A', 'B']);
+    expect(sameSectionName('Harm. A', 'Harm. B')).toBe(false);
+    // nomes com observação, dois nomes para a mesma música, A’ separado de A
+    expect(parseFormText('|| Int | A A | B | F ||', ['Baixo', 'A(Resp.)', 'B(Resp.)', 'FIM'])).toEqual({ form: ['A(Resp.)', 'A(Resp.)', 'B(Resp.)', 'FIM'], unknown: ['Int'] });
+    expect(parseFormText('|| Int.x2 | Harm. A ||', ['Intr. / Harm.A']).form).toEqual(['Intr. / Harm.A', 'Intr. / Harm.A', 'Intr. / Harm.A']);
+    expect(sameSectionName('BL-A’', 'BL-A')).toBe(false);
+    // medley com grupos
+    const celly = ['BB-A', 'BB-B', 'P:BB»BL', 'BL-A', 'BL-A’', 'BL-B', 'EC-A', 'EC-B'];
+    expect(parseFormText('|| BB: || A | B | A | B || P»BL || A | A | B | A’ || P»EC || A | B ||', celly)).toEqual({
+      form: ['BB-A', 'BB-B', 'BB-A', 'BB-B', 'P:BB»BL', 'BL-A', 'BL-A', 'BL-B', 'BL-A’', 'EC-A', 'EC-B'],
+      unknown: ['P»EC'],
+    });
   });
 
   it('vira arranjo: notas da tabela, uma colcheia cada, linha nova = compasso novo', () => {
@@ -66,6 +78,23 @@ describe('cadernos sem ritmo', () => {
   it('avisa nota fora da tabela', () => {
     const { issues } = draftArrangement({ ...turmaBone, sections: [{ name: 'A', lines: [f('7h')] }] });
     expect(issues.some((i) => i.message.includes('não existe'))).toBe(true);
+  });
+
+  it('voz provisória não cai na anacruse de um arranjo com ritmo; duas "A" de um medley ficam separadas', () => {
+    const base = draftArrangement({ ...turmaBone, sections: [{ name: 'A', lines: [f('1 2')] }, { name: 'A', lines: [f('4 4')] }] }).arrangement;
+    base.sections[0]!.bars.unshift({ id: 'anac', pickup: true, length: 240 });
+    const other = draftArrangement({ ...turmaBone, instrument: 'trompete', voiceName: 'Trompete', sections: [{ name: 'A', lines: [f('1')] }, { name: 'A', lines: [f('2')] }] }).arrangement;
+    const m = mergeDraftVoices(base, other);
+    const pete = m.voices[1]!.notes;
+    expect(pete[0]!.bar).toBe(base.sections[0]!.bars[1]!.id);
+    expect(pete[1]!.bar).toBe(base.sections[1]!.bars[0]!.id);
+  });
+
+  it('nota segurada no fim da linha não encavala com a linha seguinte', () => {
+    const lines = [[...f('1 2 1'), { fingering: { position: 3, embouchure: 2 }, holdBeats: 2 }], f('1 2')];
+    const { arrangement } = draftArrangement({ ...turmaBone, sections: [{ name: 'B', lines }] });
+    expect(validateBars(arrangement).filter((i) => i.code === 'overlap')).toEqual([]);
+    expect(arrangement.sections[0]!.bars).toHaveLength(3);
   });
 
   it('junta trombone e trompete na mesma música', () => {
