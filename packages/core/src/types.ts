@@ -13,7 +13,8 @@ export interface Meter {
 }
 
 export type Position = 1 | 2 | 3 | 4 | 5 | 6 | 7;
-export type Embouchure = 1 | 2 | 3 | 4 | 5;
+/** 1–5 nos dois instrumentos; a 6ª (Dó6 a Lá♭5) só existe no trompete. */
+export type Embouchure = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface Fingering {
   position: Position;

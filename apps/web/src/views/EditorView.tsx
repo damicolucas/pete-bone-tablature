@@ -30,6 +30,7 @@ import {
   setTempoFrom,
   toFingering,
   updateInfo,
+  maxEmbouchure,
   defaultCount,
   entryPoint,
   parseCount,
@@ -56,7 +57,7 @@ interface Cursor {
 }
 
 const POSITIONS: Position[] = [1, 2, 3, 4, 5, 6, 7];
-const EMBS: Embouchure[] = [1, 2, 3, 4, 5];
+const embsFor = (i: Instrument): Embouchure[] => (Array.from({ length: maxEmbouchure(i) }, (_, k) => k + 1) as Embouchure[]);
 /** Nome da nota escrita na tabela (sem oitava), como o grupo conhece. */
 const tableName = (concert: number, instrument: Instrument) => noteName(concert + (instrument === 'trombone' ? 12 : 2)).replace(/\d+$/, '');
 
@@ -179,7 +180,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
     setPos(null);
   };
 
-  // teclado: 1–7 posição, depois 1–5 embocadura; q w e r t durações; espaço = pausa; setas; apagar; desfazer
+  // teclado: 1–7 posição, depois 1–5 embocadura (1–6 no trompete); q w e r t durações; espaço = pausa; setas; apagar; desfazer
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
@@ -189,7 +190,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
       if ((e.ctrlKey || e.metaKey) && k === 'y') return e.preventDefault(), redo();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (/^[1-7]$/.test(k) && pos === null) return e.preventDefault(), setPos(Number(k) as Position);
-      if (/^[1-5]$/.test(k) && pos !== null) return e.preventDefault(), applyFingering({ position: pos, embouchure: Number(k) as Embouchure });
+      if (/^[1-6]$/.test(k) && pos !== null && Number(k) <= maxEmbouchure(voice.instrument)) return e.preventDefault(), applyFingering({ position: pos, embouchure: Number(k) as Embouchure });
       const d = DURATIONS.find((x) => x.key === k);
       if (d) return e.preventDefault(), chooseDur(d.ticks);
       if (k === '.') return e.preventDefault(), chooseDur(dur % 3 === 0 && [720, 1440].includes(dur) ? (dur * 2) / 3 : Math.round(dur * 1.5));
@@ -320,7 +321,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
           </div>
           {pos !== null && (
             <div className="pal-row embs" role="group" aria-label="Embocadura">
-              {EMBS.map((e) => {
+              {embsFor(voice.instrument).map((e) => {
                 const c = cellAt({ position: pos, embouchure: e }, voice.instrument);
                 return (
                   <button key={e} disabled={!c} onClick={() => applyFingering({ position: pos, embouchure: e })} className={c?.alt ? 'alt' : ''} title={c?.alt ? 'Posição alternativa (cinza na tabela)' : undefined}>
@@ -352,7 +353,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
             )}
           </div>
           {line > 1 && <p className="hint">2ª linha: selecione uma nota e escolha posição + embocadura. A seção inteira ganha a 2ª linha (igual à 1ª onde você não mudar).</p>}
-          <p className="hint">Teclado: 1–7 posição, depois 1–5 embocadura · Q W E R T durações · . pontua · espaço = pausa · ← → anda · Apagar · Ctrl+Z.</p>
+          <p className="hint">Teclado: 1–7 posição, depois 1–5 embocadura (1–6 no trompete) · Q W E R T durações · . pontua · espaço = pausa · ← → anda · Apagar · Ctrl+Z.</p>
           </details>
         </section>
       )}

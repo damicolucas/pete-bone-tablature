@@ -35,7 +35,8 @@ describe('editor: música nova', () => {
   it('posição + embocadura viram a altura da tabela', () => {
     expect(noteName(pitchFor('trombone', { position: 4, embouchure: 2 })!)).toBe('Re3');
     expect(noteName(pitchFor('trompete', { position: 1, embouchure: 1 })!)).toBe('Sib3');
-    expect(pitchFor('trompete', { position: 7, embouchure: 5 })).toBeUndefined();
+    expect(noteName(pitchFor('trompete', { position: 7, embouchure: 5 })!)).toBe('Si4'); // Ré♭5 escrito, cinza na tabela
+    expect(pitchFor('trompete', { position: 6, embouchure: 6 })).toBeUndefined();
   });
 });
 

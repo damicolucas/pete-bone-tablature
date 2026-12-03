@@ -131,7 +131,8 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 - [x] Medida do cartão de lira: 70,7 × 100 mm (A4 em escala). Falta testar impresso no ensaio.
 - [x] "Ent:" é a contagem da regente antes de a fanfarra entrar (na cabeça ou no contratempo), diferente em cada música. No app: texto do cartão + contagem que o ▶ usa (`countIn`), e a posição de entrada é calculada pela anacruse. Falta: o que exatamente "3/4 - 5" conta na Turma do Funil.
 - [x] Ritmo da HONK: parecido o bastante (dá para ajustar o andamento no player).
-- [ ] Transposição do trompete: o app assume trompete em Si♭ com nomes escritos (1ª posição = Dó, Sol, Dó…). Conferir com os cadernos de tablatura do grupo (trompete e trombone).
+- [x] Tabelas conferidas com a tabela oficial da fanfarra (Caderno Bone/Tuba): trompete escrito em Si♭ (1ª posição = C4, G4, C5, E5, G5, C6), com 6ª embocadura; trombone = som real + 12.
+- [ ] Trombone, 7ª posição na 5ª embocadura: o papel diz Ab4 (pela série harmônica seria B4). Erro de digitação?
 - [ ] Quantas vozes por arranjo.
 - [ ] Repertório: 2/4, 3/4, 4/4, 6/8 — algum outro?
 - [ ] Onde publicar o app: GitHub Pages pronto no repositório (falta ativar em Settings → Pages → Source: GitHub Actions).

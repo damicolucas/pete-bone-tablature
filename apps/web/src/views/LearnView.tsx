@@ -1,9 +1,9 @@
-import { FIGURES, TABLES, pitchClassName, positionQuestion, type Cell, type Fingering, type Instrument, type PositionQuestion } from '@pbtab/core';
+import { FIGURES, TABLES, VALVES, letterName, maxEmbouchure, pitchClassName, positionQuestion, type Cell, type Fingering, type Instrument, type PositionQuestion } from '@pbtab/core';
 import { useState } from 'react';
 import { previewNotes } from '../audio';
 import { Digit, Field } from '../ui';
 
-const EMB_LABEL = ['sublinhado', 'normal', 'negrito', 'contorno', 'contorno + barra'];
+const EMB_LABEL = ['sublinhado', 'normal', 'negrito', 'contorno', 'contorno + barra', 'contorno + barra + apóstrofo (só trompete)'];
 
 /** Aprender: para quem nunca leu partitura. Como ler o cartão, tabela de posições, ritmo e quiz. */
 export function LearnView() {
@@ -21,9 +21,9 @@ export function LearnView() {
         </Field>
       </header>
       <HowToRead />
-      <PositionTable key={inst} inst={inst} />
+      <PositionTable key={`tabela-${inst}`} inst={inst} />
       <Rhythm inst={inst} />
-      <Quiz key={inst} inst={inst} />
+      <Quiz key={`quiz-${inst}`} inst={inst} />
     </div>
   );
 }
@@ -54,12 +54,12 @@ function HowToRead() {
         </li>
         <li>
           <span className="sample">
-            {[1, 2, 3, 4, 5].map((e) => (
+            {[1, 2, 3, 4, 5, 6].map((e) => (
               <Digit key={e} f={{ position: 1, embouchure: e as Fingering['embouchure'] }} />
             ))}
           </span>
           <span>
-            <b>O jeito de escrever = embocadura</b>, do grave ao agudo: {EMB_LABEL.map((l, i) => `${i + 1} ${l}`).join(', ')}.
+            <b>O jeito de escrever = embocadura</b> (a “prateleira” da tabela), do grave ao agudo: {EMB_LABEL.map((l, i) => `${i + 1} ${l}`).join(', ')}.
           </span>
         </li>
         <li>
@@ -87,6 +87,7 @@ function HowToRead() {
 function PositionTable({ inst }: { inst: Instrument }) {
   const [last, setLast] = useState<Cell | null>(null);
   const cells = TABLES[inst];
+  const embs = Array.from({ length: maxEmbouchure(inst) }, (_, k) => maxEmbouchure(inst) - k);
   const play = (c: Cell) => {
     setLast(c);
     previewNotes(inst, [{ midi: c.concert, t: 0, d: 0.9 }]);
@@ -94,21 +95,22 @@ function PositionTable({ inst }: { inst: Instrument }) {
   return (
     <section className="panel">
       <h2>Tabela de posições</h2>
-      <p className="hint">Toque numa casa para ouvir. Linhas = posições; colunas = embocaduras (do grave ao agudo). Casas tracejadas são posições alternativas.</p>
+      <p className="hint">Como a tabela da fanfarra: colunas = posições; linhas = embocaduras (prateleiras), a mais aguda em cima. Toque numa casa para ouvir. Casas tracejadas são as cinzas do papel (alternativas ou difíceis).</p>
       <p className="hint">
         {inst === 'trompete'
-          ? 'Os nomes são os que o trompetista lê (1ª posição = Dó, Sol, Dó, Mi, Sol). Num trompete em Si♭, o som que sai é um tom abaixo do nome — o app toca o som real.'
+          ? 'Os nomes são os que o trompetista lê (1ª posição = Dó, Sol, Dó, Mi, Sol, Dó). Num trompete em Si♭, o som que sai é um tom abaixo do nome — o app toca o som real.'
           : 'Os nomes são os da tabela do grupo. O trombone soa uma oitava abaixo do que a tabela escreve — o app toca o som real.'}
       </p>
       <div className="pos-table" role="grid" aria-label={`Tabela do ${inst}`}>
-        <span />
-        {[1, 2, 3, 4, 5].map((e) => (
-          <span key={e} className="pt-head">
-            emb. {e}
-          </span>
+        {embs.map((e) => (
+          <Shelf key={e} e={e} cells={cells} last={last} onPlay={play} />
         ))}
-        {[1, 2, 3, 4, 5, 6, 7].map((p) => (
-          <Row key={p} p={p} cells={cells} last={last} onPlay={play} />
+        <span />
+        {POSITIONS.map((p) => (
+          <span key={p} className="pt-head">
+            {p}ª
+            {inst === 'trompete' && <small className="valves">{VALVES[p]}</small>}
+          </span>
         ))}
       </div>
       {last && (
@@ -120,17 +122,23 @@ function PositionTable({ inst }: { inst: Instrument }) {
   );
 }
 
-function Row({ p, cells, last, onPlay }: { p: number; cells: readonly Cell[]; last: Cell | null; onPlay: (c: Cell) => void }) {
+const POSITIONS = [1, 2, 3, 4, 5, 6, 7] as const;
+
+/** Uma prateleira (embocadura) da tabela: as 7 posições lado a lado. */
+function Shelf({ e, cells, last, onPlay }: { e: number; cells: readonly Cell[]; last: Cell | null; onPlay: (c: Cell) => void }) {
   return (
     <>
-      <span className="pt-head">pos. {p}</span>
-      {[1, 2, 3, 4, 5].map((e) => {
+      <span className="pt-head">
+        <Digit f={{ position: 0 as never, embouchure: e as Fingering['embouchure'] }} small />
+      </span>
+      {POSITIONS.map((p) => {
         const c = cells.find((x) => x.position === p && x.embouchure === e);
-        if (!c) return <span key={e} />;
+        if (!c) return <span key={p} />;
         return (
-          <button key={e} className={`pt-cell${c.alt ? ' alt' : ''}${last === c ? ' on' : ''}`} onClick={() => onPlay(c)} aria-label={`Posição ${p}, embocadura ${e}: ${pitchClassName(c.written)}`}>
+          <button key={p} className={`pt-cell${c.alt ? ' alt' : ''}${last === c ? ' on' : ''}`} onClick={() => onPlay(c)} aria-label={`Posição ${p}, embocadura ${e}: ${pitchClassName(c.written)}`}>
             <Digit f={c} />
             <small>{pitchClassName(c.written)}</small>
+            <small className="en">{letterName(c.written)}</small>
           </button>
         );
       })}

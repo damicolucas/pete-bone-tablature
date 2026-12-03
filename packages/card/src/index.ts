@@ -164,7 +164,7 @@ function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): 
     }
   }
 
-  out += legend(size, size.heightMm - legendH, legendH, pad);
+  out += legend(size, size.heightMm - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
   return { body: out, noteMm: f.note };
 }
 
@@ -312,17 +312,19 @@ function digit(cx: number, baseY: number, f: Fingering | null, size: number): st
   const half = size * 0.22;
   const stroke = r2(size * 0.055);
   let out = '';
-  if (e === 4 || e === 5) {
+  if (e >= 4) {
     out += `<text x="${r2(cx)}" y="${r2(baseY)}" font-family="${FONT}" font-size="${r2(size)}" font-weight="700" text-anchor="middle" fill="none" stroke="${INK}" stroke-width="${stroke}">${ch}</text>`;
   } else {
     out += text(cx, baseY, ch, size, { anchor: 'middle', family: FONT, weight: e === 3 ? 800 : 500 });
   }
   if (e === 1) out += `<line x1="${r2(cx - half)}" y1="${r2(baseY + size * 0.12)}" x2="${r2(cx + half)}" y2="${r2(baseY + size * 0.12)}" stroke="${INK}" stroke-width="${r2(size * 0.07)}"/>`;
-  if (e === 5) out += `<line x1="${r2(cx - half)}" y1="${r2(baseY - size * 0.8)}" x2="${r2(cx + half)}" y2="${r2(baseY - size * 0.8)}" stroke="${INK}" stroke-width="${r2(size * 0.07)}"/>`;
+  if (e >= 5) out += `<line x1="${r2(cx - half)}" y1="${r2(baseY - size * 0.8)}" x2="${r2(cx + half)}" y2="${r2(baseY - size * 0.8)}" stroke="${INK}" stroke-width="${r2(size * 0.07)}"/>`;
+  // 6ª embocadura (só trompete): contorno + barra + apóstrofo, como na tabela da fanfarra
+  if (e === 6) out += text(cx + size * 0.3, baseY - size * 0.5, '’', size * 0.6, { anchor: 'start', family: FONT, weight: 700 });
   return out;
 }
 
-function legend(size: CardSize, y: number, h: number, pad: number): string {
+function legend(size: CardSize, y: number, h: number, pad: number, maxEmb: 5 | 6): string {
   const fs = h * 0.42;
   const cy = y + h * 0.6;
   let x = pad;
@@ -337,11 +339,11 @@ function legend(size: CardSize, y: number, h: number, pad: number): string {
   out += text(x + fs * 1.7, cy, 'segura', fs, { family: UI });
   x += fs * 5.4;
   const ds = fs * 1.6;
-  for (let e = 1 as 1 | 2 | 3 | 4 | 5; e <= 5; e++) {
+  for (let e = 1; e <= maxEmb; e++) {
     out += digit(x + ds * 0.3, cy + fs * 0.15, { position: 1, embouchure: e as 1 }, ds);
-    x += ds * 0.62;
+    x += ds * (e === 6 ? 0.8 : 0.62);
   }
-  out += text(x + fs * 0.2, cy, 'emb. 1→5', fs, { family: UI, fill: '#555' });
+  out += text(x + fs * 0.2, cy, `emb. 1→${maxEmb}`, fs, { family: UI, fill: '#555' });
   return out;
 }
 

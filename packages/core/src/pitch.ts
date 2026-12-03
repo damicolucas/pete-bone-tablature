@@ -24,3 +24,10 @@ export function pitchClassName(p: Pitch): string {
 export function noteName(p: Pitch): string {
   return `${NAMES[((p % 12) + 12) % 12]}${Math.floor(p / 12) - 1}`;
 }
+
+const LETTERS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'] as const;
+
+/** Nome americano com oitava ("Bb4"), como na tabela impressa da fanfarra. */
+export function letterName(p: Pitch): string {
+  return `${LETTERS[((p % 12) + 12) % 12]}${Math.floor(p / 12) - 1}`;
+}

@@ -3,20 +3,21 @@ import type { Embouchure, Fingering, Instrument, Pitch, Position } from './types
 
 /**
  * Tabelas do método de posições (Pete Bone), linha = posição 1–7,
- * coluna = embocadura 1–5, do grave ao agudo. Notas ESCRITAS.
- * Prefixo "*" = célula cinza na tabela original (posição alternativa, menos usada).
+ * coluna = embocadura ("prateleira"), do grave ao agudo. Notas ESCRITAS.
+ * Prefixo "*" = célula cinza na tabela original (posição alternativa ou nota difícil).
  * null = não existe.
+ * Fonte: "Tablatura Bocas Malditas" (CWB, 2026), última página do Caderno Bone/Tuba.
  */
-type Row = readonly [string | null, string | null, string | null, string | null, string | null];
+type Row = readonly (string | null)[];
 
 const TROMPETE: readonly Row[] = [
-  ['Do4', 'Sol4', 'Do5', 'Mi5', 'Sol5'],
-  ['Si3', 'Solb4', 'Si4', 'Mib5', 'Solb5'],
-  ['Sib3', 'Fa4', 'Sib4', 'Re5', 'Fa5'],
-  ['La3', 'Mi4', 'La4', 'Reb5', '*Mi5'],
-  ['Lab3', 'Mib4', 'Lab4', '*Do5', '*Mib5'],
-  ['Sol3', 'Re4', '*Sol4', '*Si4', '*Re5'],
-  ['Solb3', 'Reb4', '*Solb4', '*Sib4', null],
+  ['Do4', 'Sol4', 'Do5', 'Mi5', 'Sol5', '*Do6'],
+  ['Si3', 'Solb4', 'Si4', 'Mib5', 'Solb5', '*Si5'],
+  ['Sib3', 'Fa4', 'Sib4', 'Re5', 'Fa5', '*Sib5'],
+  ['La3', 'Mi4', 'La4', 'Reb5', '*Mi5', '*La5'],
+  ['Lab3', 'Mib4', 'Lab4', '*Do5', '*Mib5', '*Lab5'],
+  ['Sol3', 'Re4', '*Sol4', '*Si4', '*Re5', null],
+  ['Solb3', 'Reb4', '*Solb4', '*Sib4', '*Reb5', null],
 ];
 
 const TROMBONE: readonly Row[] = [
@@ -28,6 +29,14 @@ const TROMBONE: readonly Row[] = [
   ['Fa3', 'Do4', '*Fa4', '*La4', '*Do5'],
   ['Mi3', 'Si3', '*Mi4', '*Lab4', null],
 ];
+
+/** Pistos do trompete em cada posição (como na tabela da fanfarra: 0 = solto). */
+export const VALVES: Record<Position, string> = { 1: '000', 2: '020', 3: '100', 4: '120', 5: '023', 6: '103', 7: '123' };
+
+/** Maior embocadura do instrumento (trompete tem a 6ª). */
+export function maxEmbouchure(instrument: Instrument): Embouchure {
+  return instrument === 'trompete' ? 6 : 5;
+}
 
 /**
  * Nota escrita = som real + TRANSPOSE.

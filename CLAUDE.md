@@ -11,7 +11,9 @@ método de posições 1–7 + 5 embocaduras. Plano completo: `docs/plano.md`.
 - Toda lógica musical vive em `packages/core`, TypeScript puro, sem React e sem DOM.
 - Tabelas de instrumentos só em `packages/core/src/instruments.ts`.
 - Trombone: tabela = som real + 12. Trompete: tabela = som real + 2.
-- Embocaduras: 1 sublinhado, 2 normal, 3 negrito, 4 contorno, 5 contorno + barra em cima.
+- Embocaduras ("prateleiras"): 1 sublinhado, 2 normal, 3 negrito, 4 contorno, 5 contorno + barra em cima,
+  6 (só trompete) contorno + barra + apóstrofo. Referência: tabela oficial na última página do Caderno Bone/Tuba
+  (conferida em `packages/core/test/instruments.test.ts`).
 - `a/b` = linhas alternativas paralelas: cada músico escolhe UMA linha e segue nela até o fim do trecho.
   Nunca é acorde (acorde = duas vozes). Num trecho com linhas, toda nota traz todas ("2/2" quando iguais).
 - Fixture de referência: `packages/core/fixtures/turma-do-funil-trombone.json`, gerada por

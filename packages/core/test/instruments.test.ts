@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsFor, noteName, parseNote, range, TABLES } from '../src';
+import { cellsFor, letterName, noteName, parseNote, range, TABLES } from '../src';
 
 describe('nomes de nota', () => {
   it('converte ida e volta', () => {
@@ -9,11 +9,15 @@ describe('nomes de nota', () => {
     expect(noteName(61)).toBe('Reb4');
   });
   it('recusa nome inválido', () => expect(() => parseNote('H4')).toThrow());
+  it('nome americano como na tabela impressa', () => {
+    expect(letterName(70)).toBe('Bb4');
+    expect(letterName(60)).toBe('C4');
+  });
 });
 
 describe('tabelas', () => {
-  it('têm 34 células cada (7×5 menos a vazia)', () => {
-    expect(TABLES.trompete).toHaveLength(34);
+  it('trompete com 40 células (6 embocaduras), trombone com 34', () => {
+    expect(TABLES.trompete).toHaveLength(40);
     expect(TABLES.trombone).toHaveLength(34);
   });
 
@@ -47,5 +51,54 @@ describe('tabelas', () => {
     const r = range('trombone');
     expect(noteName(r.low)).toBe('Mi2');
     expect(noteName(r.high)).toBe('Fa4');
+  });
+});
+
+/**
+ * Conferência com a tabela oficial da fanfarra ("Tablatura Bocas Malditas", CWB 2026,
+ * última página do Caderno Bone/Tuba). Copiada em notação americana, como no papel.
+ * Linha = embocadura (prateleira) 1–6; coluna = posição 1–7. "*" = célula cinza.
+ */
+const LETTER: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const us = (n: string) => {
+  const m = /^([A-G])(b?)(\d)$/.exec(n)!;
+  return (Number(m[3]) + 1) * 12 + LETTER[m[1]!]! - (m[2] ? 1 : 0);
+};
+const OFFICIAL = {
+  trompete: [
+    ['C4', 'B3', 'Bb3', 'A3', 'Ab3', 'G3', 'Gb3'],
+    ['G4', 'Gb4', 'F4', 'E4', 'Eb4', 'D4', 'Db4'],
+    ['C5', 'B4', 'Bb4', 'A4', 'Ab4', '*G4', '*Gb4'],
+    ['E5', 'Eb5', 'D5', 'Db5', '*C5', '*B4', '*Bb4'],
+    ['G5', 'Gb5', 'F5', '*E5', '*Eb5', '*D5', '*Db5'],
+    ['*C6', '*B5', '*Bb5', '*A5', '*Ab5', null, null],
+  ],
+  trombone: [
+    ['Bb3', 'A3', 'Ab3', 'G3', 'Gb3', 'F3', 'E3'],
+    ['F4', 'E4', 'Eb4', 'D4', 'Db4', 'C4', 'B3'],
+    ['Bb4', 'A4', 'Ab4', 'G4', 'Gb4', '*F4', '*E4'],
+    ['D5', 'Db5', 'C5', 'B4', '*Bb4', '*A4', '*Ab4'],
+    // 7ª posição na 5ª embocadura: o papel traz "Ab4" (repetido da linha de baixo?) — a confirmar
+    ['F5', 'E5', 'Eb5', '*D5', '*Db5', '*C5', null],
+  ],
+} as const;
+
+describe('tabela oficial da fanfarra', () => {
+  for (const inst of ['trompete', 'trombone'] as const) {
+    it(`${inst}: cada célula bate com o papel (nota escrita e cinza)`, () => {
+      const expected = OFFICIAL[inst].flatMap((row, e) =>
+        row.flatMap((n, p) => (n ? [{ position: p + 1, embouchure: e + 1, written: us(n.replace('*', '')), alt: n.startsWith('*') }] : [])),
+      );
+      const actual = TABLES[inst].map(({ position, embouchure, written, alt }) => ({ position, embouchure, written, alt }));
+      const key = (c: { position: number; embouchure: number }) => c.embouchure * 10 + c.position;
+      expect(actual.sort((a, b) => key(a) - key(b))).toEqual(expected.sort((a, b) => key(a) - key(b)));
+    });
+  }
+
+  it('trompete: pistos de cada posição', async () => {
+    const { VALVES, maxEmbouchure } = await import('../src');
+    expect(Object.values(VALVES)).toEqual(['000', '020', '100', '120', '023', '103', '123']);
+    expect(maxEmbouchure('trompete')).toBe(6);
+    expect(maxEmbouchure('trombone')).toBe(5);
   });
 });
