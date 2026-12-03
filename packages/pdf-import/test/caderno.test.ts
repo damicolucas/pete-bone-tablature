@@ -40,6 +40,25 @@ describe('cadernos da fanfarra', () => {
     expect(s.sections.map((x) => x.lines.flat().map(fmt).join(' '))).toEqual(['2e2 2e2… 2e2 1e2', '2e1 4e2 1e2 2e2 4e3 3e4', '1e2 5e2/7']);
   });
 
+  it('linhas parecidas uma embaixo da outra seguem em sequência; " / " com espaço não é a/b', () => {
+    const p = page();
+    const put = (s: string, x: number, y: number) => {
+      for (const ch of s) {
+        if (ch !== ' ') p.glyphs.push({ ch, font: 'Aptly', x, y, size: 44, w: 20 });
+        x += 22;
+      }
+    };
+    put('11224   /   12454', 51, 480);
+    put('44661   /   44612', 51, 535);
+    for (const [i, ch] of [...'(Fim)'].entries()) p.glyphs.push({ ch, font: 'Aptly', x: 51 + i * 12, y: 585, size: 24, w: 10, fill: '#5a5c61' });
+    put('24', 51, 630);
+    const r = readCaderno([p]);
+    expect(r.sheet.sections.at(-1)!.name).toBe('Fim');
+    const b = r.sheet.sections.at(-2)!;
+    expect(b.lines.slice(-2).map((l) => l.map((n) => n.fingering.position).join(''))).toEqual(['1122412454', '4466144612']);
+    expect(b.lines.flat().slice(-20).some((n) => n.alternatives)).toBe(false);
+  });
+
   it('vira arranjo com ritmo provisório e a forma do papel', () => {
     const r = cadernoToImport([page()]);
     const a = r.arrangement;

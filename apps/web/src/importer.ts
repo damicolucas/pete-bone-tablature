@@ -5,7 +5,7 @@ import type { Setlist } from './store';
 
 export interface Imported {
   songs: Arrangement[];
-  setlist?: Setlist;
+  setlists?: Setlist[];
   /** Relatório quando veio de partitura (PDF/MusicXML). */
   report?: ImportResult & { file: string };
 }
@@ -15,5 +15,5 @@ export async function importAnyFile(file: File): Promise<Imported> {
   const kind = kindOf(file);
   if (kind === 'pbtab') return readLibraryFile(file);
   const r = kind === 'pdf' ? await importPdfFile(file) : kind === 'musescore' ? await importMuseScoreFile(file) : await importMusicXmlFile(file);
-  return { songs: [r.arrangement], report: { ...r, file: file.name } };
+  return { songs: [r.arrangement], setlists: [], report: { ...r, file: file.name } };
 }

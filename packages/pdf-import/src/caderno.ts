@@ -125,7 +125,8 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     }
     // rótulo de seção: palavra curta ("A", "Intr.", "Solo", "FIM"), à esquerda ou à direita, às vezes com "2x"
     const LABEL = /^([A-Za-zÀ-ú][A-Za-zÀ-ú0-9’'.]{0,8})(\s*(\d+\s*x|x\s*\d+))?$/i;
-    const m = LABEL.exec(t);
+    // "(Fim)" entre parênteses também é rótulo
+    const m = LABEL.exec(t.replace(/^\((.{1,9})\)$/, '$1'));
     if (m && r.size >= 14 && !/^x\d*$/i.test(m[1]!)) {
       labels.push({ y: r.y, name: m[1]! });
       continue;
@@ -169,10 +170,14 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     const notes: Line['notes'] = [];
     let slash = false;
     let dots = 0;
-    for (const g of core) {
+    core.forEach((g, k) => {
       if (g.ch === '/') {
-        slash = true;
-        continue;
+        // "1/4" colado = linhas a/b; " / " com espaço é só separação de frase
+        const prev = core[k - 1];
+        const next = core[k + 1];
+        const tight = (a?: Glyph, b?: Glyph) => !!a && !!b && b.x - (a.x + a.w) < g.size * 0.25;
+        slash = tight(prev, g) && tight(g, next);
+        return;
       }
       if (g.ch === '.' || g.ch === '…') {
         dots += g.ch === '…' ? 3 : 1;
@@ -180,13 +185,13 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
           notes.at(-1)!.hold += 1;
           dots = 0;
         }
-        continue;
+        return;
       }
       dots = 0;
-      if (!DIGIT.test(g.ch) || g.size < r.size * 0.75) continue;
+      if (!DIGIT.test(g.ch) || g.size < r.size * 0.75) return;
       notes.push({ f: { position: Number(g.ch) as Position, embouchure: shelfOf(g, page.segments) }, x: g.x, slashBefore: slash, hold: 0 });
       slash = false;
-    }
+    });
     const names = pendingNames && r.y - pendingNames.y < r.size * 1.8 ? pendingNames.names : undefined;
     pendingNames = null;
     lines.push({ y: r.y, size: r.size, notes, repeat, ...(names ? { names } : {}) });
@@ -214,20 +219,17 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     if (missing) issues.push({ message: `${missing} nome(s) de nota sem posição na prateleira indicada.` });
   }
 
-  // duas linhas de números alinhadas, uma embaixo da outra = linhas a/b
-  let parallel = 0;
-  const merged: Line[] = [];
-  for (const l of lines) {
-    const prev = merged.at(-1);
-    // a/b: logo embaixo, alinhada, e com alguma nota diferente (senão é só a linha repetida)
-    const differs = prev && prev.notes.some((n, i) => l.notes[i] && (n.f.position !== l.notes[i]!.f.position || n.f.embouchure !== l.notes[i]!.f.embouchure));
-    if (prev && !l.names && aligned(prev, l) && differs && l.y - prev.y < prev.size * 1.5) {
-      prev.notes.forEach((n, i) => ((n as { alt?: Fingering }).alt = l.notes[i]!.f));
-      parallel++;
-      continue;
-    }
-    merged.push(l);
+  // a/b só quando escrito na nota ("2/6", colado). Duas linhas parecidas, uma embaixo da
+  // outra, são frases em sequência (ex.: a mesma frase com final diferente), não a/b.
+  const parallel = lines.reduce((n, l) => n + (l.notes.some((x) => x.slashBefore) ? 1 : 0), 0);
+  const merged: Line[] = lines;
+
+  // "(Fim)" escrito na fonte das notas, em cinza, também abre seção
+  for (const r of noteRowsAll) {
+    const m = r.y > headerEnd ? /^\(([A-Za-zÀ-ú.]{1,9})\)$/.exec(text(r.glyphs)) : null;
+    if (m) labels.push({ y: r.y, name: m[1]! });
   }
+  labels.sort((a, b) => a.y - b.y);
 
   // seções: cada linha fica com o último rótulo acima dela
   const sectionOf = (y: number, size: number) => labels.filter((lb) => lb.y < y + size * 0.6).at(-1);
@@ -247,8 +249,7 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
         draft.at(-1)!.alternatives = [...(draft.at(-1)!.alternatives ?? []), n.f];
         continue;
       }
-      const alt = (n as { alt?: Fingering }).alt;
-      draft.push({ fingering: n.f, ...(alt ? { alternatives: [alt] } : {}), ...(n.hold ? { holdBeats: n.hold } : {}) });
+      draft.push({ fingering: n.f, ...(n.hold ? { holdBeats: n.hold } : {}) });
     }
     if (l.names && instrument) mismatches += crossCheck(l.names, l.notes, instrument);
     for (let k = 0; k < Math.max(1, l.repeat); k++) sec.lines.push(draft);
@@ -259,7 +260,7 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     const target = [...sections].reverse().find((s) => s.name === (lb?.name ?? 'A')) ?? sections.at(-1);
     if (target && !target.cue) target.cue = c.text;
   }
-  if (parallel) issues.push({ message: `${parallel} linha(s) a/b (duas linhas de números) — cada nota ganhou a 2ª opção.` });
+  if (parallel) issues.push({ message: `${parallel} linha(s) com a/b (“2/6”): confira se a seção inteira traz as duas linhas.` });
   if (!sections.length) issues.push({ message: 'Não achei números de posição neste PDF.' });
 
   const sheet: DraftSheet = {
@@ -291,11 +292,6 @@ function accidentalFor(l: Glyph, accs: Glyph[], letters: Glyph[]): string {
   const next = letters.find((x) => x.x > l.x);
   const a = accs.find((g) => g.x > l.x + l.w * 0.4 && g.x < (next ? next.x : l.x + l.size) && Math.abs(g.y - l.y) < l.size * 1.2);
   return a ? (a.ch === '♭' ? 'b' : '#') : '';
-}
-
-function aligned(a: { notes: { x: number }[]; size: number }, b: { notes: { x: number }[]; size: number }) {
-  if (a.notes.length !== b.notes.length || a.notes.length < 2) return false;
-  return a.notes.every((n, i) => Math.abs(n.x - b.notes[i]!.x) < a.size * 0.3);
 }
 
 const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

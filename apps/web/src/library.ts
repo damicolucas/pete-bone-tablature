@@ -9,9 +9,23 @@ export interface SetlistBundle {
   songs: unknown[];
 }
 
+/** Biblioteca inteira: várias músicas e vários repertórios (ex.: a base da fanfarra). */
+export interface LibraryBundle {
+  kind: 'pbtab-library';
+  version: 1;
+  name?: string;
+  setlists: Setlist[];
+  songs: unknown[];
+}
+
 export interface LibraryFile {
   songs: Arrangement[];
-  setlist?: Setlist;
+  setlists: Setlist[];
+}
+
+function cleanSetlist(s: Setlist, ids: Set<string>): Setlist {
+  const items = (Array.isArray(s.items) ? s.items : []).filter((i) => typeof i?.arrangementId === 'string' && ids.has(i.arrangementId)).map((i) => ({ arrangementId: i.arrangementId }));
+  return { id: String(s.id || `rep-${Date.now().toString(36)}`), name: String(s.name || 'Repertório'), items };
 }
 
 /** Lê um .pbtab.json (uma música) ou um arquivo de repertório. */
@@ -22,15 +36,21 @@ export function parseLibraryJson(text: string): LibraryFile {
   } catch {
     throw new Error('O arquivo não é um JSON válido.');
   }
-  if (data && typeof data === 'object' && (data as { kind?: unknown }).kind === 'pbtab-setlist') {
+  const kind = data && typeof data === 'object' ? (data as { kind?: unknown }).kind : undefined;
+  if (kind === 'pbtab-setlist') {
     const b = data as SetlistBundle;
     if (!b.setlist || !Array.isArray(b.setlist.items) || !Array.isArray(b.songs)) throw new Error('Arquivo de repertório incompleto.');
     const songs = b.songs.map((s) => parseArrangement(s));
-    const ids = new Set(songs.map((s) => s.id));
-    const items = b.setlist.items.filter((i) => typeof i?.arrangementId === 'string' && ids.has(i.arrangementId)).map((i) => ({ arrangementId: i.arrangementId }));
-    return { songs, setlist: { id: String(b.setlist.id || `rep-${Date.now().toString(36)}`), name: String(b.setlist.name || 'Repertório'), items } };
+    return { songs, setlists: [cleanSetlist(b.setlist, new Set(songs.map((s) => s.id)))] };
   }
-  return { songs: [parseArrangement(data)] };
+  if (kind === 'pbtab-library') {
+    const b = data as LibraryBundle;
+    if (!Array.isArray(b.songs)) throw new Error('Arquivo de biblioteca incompleto.');
+    const songs = b.songs.map((s) => parseArrangement(s));
+    const ids = new Set(songs.map((s) => s.id));
+    return { songs, setlists: (Array.isArray(b.setlists) ? b.setlists : []).map((s) => cleanSetlist(s, ids)) };
+  }
+  return { songs: [parseArrangement(data)], setlists: [] };
 }
 
 export async function readLibraryFile(file: File): Promise<LibraryFile> {

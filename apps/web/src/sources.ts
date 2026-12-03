@@ -325,7 +325,7 @@ export async function syncEntries(entries: SourceEntry[], seen: Record<string, s
       }
       const got = await importAnyFile(file);
       res.songs.push(...got.songs);
-      if (got.setlist) res.setlists.push(got.setlist);
+      res.setlists.push(...(got.setlists ?? []));
       res.added.push(...got.songs.map((s) => s.title));
       res.seen[e.path] = version;
     } catch (err) {

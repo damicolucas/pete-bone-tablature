@@ -13,17 +13,26 @@ describe('repertório', () => {
   it('lê uma música avulsa', () => {
     const r = parseLibraryJson(JSON.stringify(turma));
     expect(r.songs.map((s) => s.title)).toEqual(['Turma do Funil']);
-    expect(r.setlist).toBeUndefined();
+    expect(r.setlists).toEqual([]);
   });
 
   it('lê um arquivo de repertório e descarta itens sem música', () => {
     const song = JSON.parse(stringifyArrangement(parseLibraryJson(JSON.stringify(turma)).songs[0]!));
     const r = parseLibraryJson(JSON.stringify({ kind: 'pbtab-setlist', version: 1, setlist: { id: 'rep-1', name: 'HONK', items: [{ arrangementId: song.id }, { arrangementId: 'sumiu' }] }, songs: [song] }));
-    expect(r.setlist).toEqual({ id: 'rep-1', name: 'HONK', items: [{ arrangementId: song.id }] });
+    expect(r.setlists).toEqual([{ id: 'rep-1', name: 'HONK', items: [{ arrangementId: song.id }] }]);
     expect(r.songs).toHaveLength(1);
   });
 
   it('avisa em português quando o arquivo não é JSON', () => {
     expect(() => parseLibraryJson('oi')).toThrow('JSON válido');
+  });
+
+  it('lê a biblioteca inteira: várias músicas e vários repertórios', () => {
+    const song = JSON.parse(stringifyArrangement(parseLibraryJson(JSON.stringify(turma)).songs[0]!));
+    const r = parseLibraryJson(
+      JSON.stringify({ kind: 'pbtab-library', version: 1, songs: [song], setlists: [{ id: 'a', name: 'HONK SP', items: [{ arrangementId: song.id }] }, { id: 'b', name: 'Carnaval', items: [{ arrangementId: 'x' }] }] }),
+    );
+    expect(r.songs).toHaveLength(1);
+    expect(r.setlists.map((s) => [s.name, s.items.length])).toEqual([['HONK SP', 1], ['Carnaval', 0]]);
   });
 });

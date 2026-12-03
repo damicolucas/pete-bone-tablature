@@ -24,11 +24,12 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
       try {
         const got = await importAnyFile(file);
         lib.addImported(got.songs);
-        if (got.setlist) {
-          const sl = got.setlist;
-          lib.setSetlists((ls) => [...ls.filter((l) => l.id !== sl.id), sl]);
-          imported.push(`Repertório “${sl.name}” com ${got.songs.length} música(s) — veja em Repertórios.`);
-        } else last = { r: got.report ?? null, a: got.songs[0]! };
+        const sls = got.setlists ?? [];
+        if (sls.length) {
+          lib.setSetlists((ls) => [...ls.filter((l) => !sls.some((n) => n.id === l.id)), ...sls]);
+          imported.push(sls.length === 1 ? `Repertório “${sls[0]!.name}” com ${got.songs.length} música(s) — veja em Repertórios.` : `${got.songs.length} músicas e ${sls.length} repertórios — veja em Repertórios.`);
+        } else if (got.songs.length > 1) imported.push(`${got.songs.length} músicas importadas.`);
+        else last = { r: got.report ?? null, a: got.songs[0]! };
       } catch (e) {
         problems.push(`${file.name}: ${e instanceof Error ? e.message : 'não consegui ler.'}`);
       }

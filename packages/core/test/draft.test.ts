@@ -41,6 +41,7 @@ describe('cadernos sem ritmo', () => {
     expect(parseFormText('|| Int | A A | B | F ||', ['Baixo', 'A(Resp.)', 'B(Resp.)', 'FIM'])).toEqual({ form: ['A(Resp.)', 'A(Resp.)', 'B(Resp.)', 'FIM'], unknown: ['Int'] });
     expect(parseFormText('|| Int.x2 | Harm. A ||', ['Intr. / Harm.A']).form).toEqual(['Intr. / Harm.A', 'Intr. / Harm.A', 'Intr. / Harm.A']);
     expect(sameSectionName('BL-A’', 'BL-A')).toBe(false);
+    expect(parseFormText('2x +Fim', ['A', 'Fim']).form).toEqual(['A', 'A', 'Fim']);
     // medley com grupos
     const celly = ['BB-A', 'BB-B', 'P:BB»BL', 'BL-A', 'BL-A’', 'BL-B', 'EC-A', 'EC-B'];
     expect(parseFormText('|| BB: || A | B | A | B || P»BL || A | A | B | A’ || P»EC || A | B ||', celly)).toEqual({
@@ -95,6 +96,13 @@ describe('cadernos sem ritmo', () => {
     const { arrangement } = draftArrangement({ ...turmaBone, sections: [{ name: 'B', lines }] });
     expect(validateBars(arrangement).filter((i) => i.code === 'overlap')).toEqual([]);
     expect(arrangement.sections[0]!.bars).toHaveLength(3);
+  });
+
+  it('a/b numa nota: a seção inteira ganha as duas linhas ("2/2" onde é igual)', () => {
+    const lines = [[...f('1 2'), { fingering: { position: 2, embouchure: 2 }, alternatives: [{ position: 6, embouchure: 2 }] } as DraftNote]];
+    const { arrangement } = draftArrangement({ ...turmaBone, sections: [{ name: 'B', lines }] });
+    expect(arrangement.voices[0]!.notes.map((n) => n.alternatives?.length)).toEqual([1, 1, 1]);
+    expect(validateBars(arrangement).filter((i) => i.code === 'alternative-lines')).toEqual([]);
   });
 
   it('junta trombone e trompete na mesma música', () => {

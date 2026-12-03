@@ -82,6 +82,17 @@ export function parseFormText(text: string, names: string[]): { form: string[]; 
   // medley: "BB: || A | B || P»BL || A ||" — o grupo vale para as seções seguintes ("BL-A")
   let group = '';
   const inGroup = (t: string) => (group ? find(`${group}-${t}`) : undefined);
+  // "2x +Fim": tudo (menos o final) duas vezes e depois o final
+  const whole = /^\s*(\d+)\s*x\s*\+\s*(.+?)\s*$/i.exec(text.replace(/\|/g, ''));
+  if (whole) {
+    const last = find(whole[2]!);
+    if (last) {
+      const body = names.filter((n) => n !== last);
+      for (let i = 0; i < Number(whole[1]); i++) form.push(...body);
+      form.push(last);
+      return { form, unknown };
+    }
+  }
   for (let raw of text.split('|')) {
     raw = raw.trim();
     if (!raw || /^[“"«]/.test(raw)) continue;
@@ -166,6 +177,10 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
       if (!line.length || bars.length === first) bars.push({ id: id('b') });
     }
     if (!bars.length) bars.push({ id: id('b') });
+    // regra das linhas a/b: num trecho com a/b, toda nota traz todas as linhas ("2/2" quando iguais)
+    const mine = voice.notes.filter((n) => bars.some((b) => b.id === n.bar));
+    const lines = Math.max(0, ...mine.map((n) => n.alternatives?.length ?? 0));
+    if (lines) for (const n of mine) n.alternatives = Array.from({ length: lines }, (_, k) => n.alternatives?.[k] ?? n.alternatives?.at(-1) ?? n.pitch);
     sections.push({ id: sid, name: ds.name, bars, ...(ds.cue ? { cue: ds.cue } : {}) });
   }
   const names = sections.map((s) => s.name);
