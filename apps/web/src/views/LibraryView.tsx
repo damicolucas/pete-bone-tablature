@@ -1,9 +1,9 @@
 import { createArrangement, meterLabel, type Arrangement, type ImportResult, type Instrument } from '@pbtab/core';
 import { useState } from 'react';
-import { readLibraryFile } from '../library';
-import { importMusicXmlFile, importPdfFile, kindOf } from '../pdf';
+import { importAnyFile } from '../importer';
 import type { Library } from '../store';
 import { ConfirmButton, Field, METERS, parseMeter } from '../ui';
+import { SourcesPanel } from './SourcesPanel';
 
 export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen: (id: string, edit?: boolean) => void; onImported: (r: (ImportResult & { file: string }) | null, a: Arrangement) => void }) {
   const [busy, setBusy] = useState(false);
@@ -22,20 +22,13 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
     const imported: string[] = [];
     for (const file of Array.from(files)) {
       try {
-        const kind = kindOf(file);
-        if (kind === 'pbtab') {
-          const got = await readLibraryFile(file);
-          lib.upsertMany(got.songs);
-          if (got.setlist) {
-            const s = got.setlist;
-            lib.setSetlists((ls) => [...ls.filter((l) => l.id !== s.id), s]);
-            imported.push(`Repertório “${s.name}” com ${got.songs.length} música(s) — veja em Repertórios.`);
-          } else last = { r: null, a: got.songs[0]! };
-        } else {
-          const r = kind === 'pdf' ? await importPdfFile(file) : await importMusicXmlFile(file);
-          lib.upsert(r.arrangement);
-          last = { r: { ...r, file: file.name }, a: r.arrangement };
-        }
+        const got = await importAnyFile(file);
+        lib.upsertMany(got.songs);
+        if (got.setlist) {
+          const sl = got.setlist;
+          lib.setSetlists((ls) => [...ls.filter((l) => l.id !== sl.id), sl]);
+          imported.push(`Repertório “${sl.name}” com ${got.songs.length} música(s) — veja em Repertórios.`);
+        } else last = { r: got.report ?? null, a: got.songs[0]! };
       } catch (e) {
         problems.push(`${file.name}: ${e instanceof Error ? e.message : 'não consegui ler.'}`);
       }
@@ -66,6 +59,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
       </div>
       {error && <p className="error pre">{error}</p>}
       {notice && <p className="ok pre">{notice}</p>}
+      <SourcesPanel lib={lib} />
       {creating && <NewSong onCreate={(a) => (lib.upsert(a), setCreating(false), onOpen(a.id, true))} defaultEnsemble={lib.songs.find((s) => s.ensemble)?.ensemble} />}
       <ul className="song-list">
         {songs.map((s) => (

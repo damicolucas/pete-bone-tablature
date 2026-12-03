@@ -202,3 +202,20 @@ input:not([type]), input[type='text'], input[type='search'], input[type='number'
 .set-items li > button:not(.grow) { min-width: 40px; padding: 6px 0; }
 .ok.pre, .error.pre { white-space: pre-line; }
 .set-items .grow { color: var(--ink); }
+
+/* fontes de músicas */
+.sources > summary { list-style: none; cursor: pointer; display: grid; gap: 2px; }
+.sources > summary::-webkit-details-marker { display: none; }
+.sources > summary h2::after { content: ' ▸'; font-size: 0.7em; color: var(--muted); }
+.sources[open] > summary h2::after { content: ' ▾'; }
+.sources[open] { gap: 10px; }
+.src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.src-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.src-list .grow { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.src-kind { font: 700 12px/1 'Barlow', sans-serif; text-transform: uppercase; letter-spacing: 0.04em; padding: 4px 6px; border-radius: 6px; background: var(--ink); color: var(--bg); }
+.sub-form { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.sub-form > .hint, .sub-form > .help, .sub-form > .error { flex: 1 1 100%; }
+.help summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.help ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
+code { font: 500 0.92em/1.2 ui-monospace, Menlo, monospace; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+.row > button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }

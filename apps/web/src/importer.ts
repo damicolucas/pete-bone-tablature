@@ -1,0 +1,19 @@
+import type { Arrangement, ImportResult } from '@pbtab/core';
+import { readLibraryFile } from './library';
+import { importMusicXmlFile, importPdfFile, kindOf } from './pdf';
+import type { Setlist } from './store';
+
+export interface Imported {
+  songs: Arrangement[];
+  setlist?: Setlist;
+  /** Relatório quando veio de partitura (PDF/MusicXML). */
+  report?: ImportResult & { file: string };
+}
+
+/** Lê qualquer arquivo que o app entende: .pbtab.json, repertório, PDF ou MusicXML. */
+export async function importAnyFile(file: File): Promise<Imported> {
+  const kind = kindOf(file);
+  if (kind === 'pbtab') return readLibraryFile(file);
+  const r = kind === 'pdf' ? await importPdfFile(file) : await importMusicXmlFile(file);
+  return { songs: [r.arrangement], report: { ...r, file: file.name } };
+}

@@ -1,6 +1,8 @@
 import { parseArrangement, type Arrangement } from '@pbtab/core';
 import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { idbAvailable, idbGet, idbSet } from './idb';
+import type { Source } from './sources';
 
 /** Repertório: lista com nome e as músicas na ordem em que o grupo toca. */
 export interface Setlist {
@@ -11,6 +13,7 @@ export interface Setlist {
 
 const SONGS = 'pbtab.library.v1';
 const SETLISTS = 'pbtab.setlists.v1';
+const SOURCES = 'pbtab.sources.v1';
 
 /** Músicas que vêm com o app. */
 export const BUILTIN: Arrangement[] = [parseArrangement(turma)];
@@ -31,8 +34,7 @@ function write(key: string, value: unknown) {
   }
 }
 
-function loadSongs(): Arrangement[] {
-  const saved = read<unknown[]>(SONGS, []);
+function parseSongs(saved: unknown[]): Arrangement[] {
   const list: Arrangement[] = [];
   for (const x of saved) {
     try {
@@ -45,29 +47,56 @@ function loadSongs(): Arrangement[] {
   return [...list, ...BUILTIN.filter((b) => !ids.has(b.id))];
 }
 
-/** Biblioteca local: músicas e repertórios, salvos neste aparelho. */
+/** Grava em IndexedDB; sem ele (aba anônima), cai para o localStorage. */
+async function persist(key: string, value: unknown) {
+  if (await idbAvailable()) await idbSet(key, value);
+  else write(key, value);
+}
+
+/**
+ * Biblioteca local: músicas, repertórios e fontes, salvos neste aparelho.
+ * Começa com o que estiver no localStorage (versões antigas do app) e, ao abrir
+ * o IndexedDB, passa a usar o que está lá — migrando na primeira vez.
+ */
 export function useLibrary() {
-  const [songs, setSongs] = useState<Arrangement[]>(loadSongs);
+  const [songs, setSongs] = useState<Arrangement[]>(() => parseSongs(read<unknown[]>(SONGS, [])));
   const [setlists, setSetlists] = useState<Setlist[]>(() => read<Setlist[]>(SETLISTS, []));
-  const first = useRef(true);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    const t = setTimeout(() => write(SONGS, songs), 300);
+    let alive = true;
+    void (async () => {
+      const [s, l, f] = await Promise.all([idbGet<unknown[]>(SONGS), idbGet<Setlist[]>(SETLISTS), idbGet<Source[]>(SOURCES)]);
+      if (!alive) return;
+      if (s) setSongs(parseSongs(s));
+      if (l) setSetlists(l);
+      if (f) setSources(f);
+      setReady(true);
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    const t = setTimeout(() => void persist(SONGS, songs.map((a) => JSON.parse(JSON.stringify(a)) as unknown)), 300);
     return () => clearTimeout(t);
-  }, [songs]);
-  useEffect(() => write(SETLISTS, setlists), [setlists]);
+  }, [songs, ready]);
+  useEffect(() => void (ready && persist(SETLISTS, setlists)), [setlists, ready]);
+  useEffect(() => void (ready && idbSet(SOURCES, sources)), [sources, ready]);
 
   const upsert = useCallback((a: Arrangement) => setSongs((list) => (list.some((x) => x.id === a.id) ? list.map((x) => (x.id === a.id ? a : x)) : [...list, a])), []);
-  const upsertMany = useCallback((items: Arrangement[]) => setSongs((list) => [...list.filter((x) => !items.some((i) => i.id === x.id)), ...items]), []);
+  const upsertMany = useCallback((items: Arrangement[]) => {
+    const unique = [...new Map(items.map((i) => [i.id, i])).values()];
+    setSongs((list) => [...list.filter((x) => !unique.some((i) => i.id === x.id)), ...unique]);
+  }, []);
   const remove = useCallback((id: string) => {
     setSongs((list) => list.filter((x) => x.id !== id));
     setSetlists((ls) => ls.map((l) => ({ ...l, items: l.items.filter((i) => i.arrangementId !== id) })));
   }, []);
 
-  return { songs, setlists, setSetlists, upsert, upsertMany, remove };
+  return { songs, setlists, setSetlists, sources, setSources, upsert, upsertMany, remove, ready };
 }
 export type Library = ReturnType<typeof useLibrary>;
