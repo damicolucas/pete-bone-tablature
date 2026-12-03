@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { noteName, validateBars } from '@pbtab/core';
 import { importPdf } from '../src';
-const doc = await getDocument({ data: new Uint8Array(readFileSync(process.argv[2]!)) }).promise;
+const doc = await getDocument({ data: new Uint8Array(readFileSync(process.argv[2]!)), fontExtraProperties: true }).promise;
 const r = await importPdf(doc as never);
 console.log(r.summary);
 console.log(r.issues.map((i) => i.message).join('\n'));

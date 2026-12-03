@@ -12,7 +12,7 @@ export async function importPdfFile(file: File): Promise<ImportResult> {
     import('@pbtab/pdf-import'),
   ]);
   (globalThis as unknown as { pdfjsWorker: unknown }).pdfjsWorker = worker;
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, fontExtraProperties: true }).promise;
   try {
     return await importPdf(doc);
   } finally {

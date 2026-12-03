@@ -1,0 +1,51 @@
+import { noteName } from '@pbtab/core';
+import { describe, expect, it } from 'vitest';
+import { cadernoToImport, readCaderno, type Glyph, type PageContent } from '../src';
+
+/** Página falsa no formato dos cadernos: texto em Roboto, notas em Aptly. */
+function page(): PageContent {
+  const glyphs: Glyph[] = [];
+  const put = (s: string, x: number, y: number, size: number, font: string, extra: Partial<Glyph> = {}) => {
+    for (const ch of s) {
+      if (ch !== ' ') glyphs.push({ ch, font, x, y, size, w: size * 0.45, ...extra });
+      x += size * 0.5;
+    }
+  };
+  put('Bocas Malditas - Arranjo: Lila Pastore', 150, 75, 17, 'Roboto-Regular');
+  put('(trBone)', 480, 126, 16, 'Aptly-Bold');
+  put('TURMA DO FUNIL', 205, 132, 32, 'Aptly-Bold');
+  put('Forma: || Int | A | A | B || Ent: 3/4 - 5', 58, 177, 16, 'Roboto-Regular');
+  put('Intr.', 497, 237, 21, 'Roboto-Regular');
+  put('2-2 ... 2-1', 51, 246, 44, 'Aptly');
+  put('A', 521, 297, 21, 'Roboto-Regular');
+  put('24 12', 51, 321, 44, 'Aptly');
+  put('4', 51 + 6 * 22, 321, 44, 'Aptly-Bold');
+  put('3', 51 + 7 * 22, 321, 44, 'AptlyMediumShadow');
+  put('“Chegou a turma do funil...”', 400, 360, 12, 'Roboto-Regular');
+  put('B', 522, 400, 21, 'Roboto-Regular');
+  put('1 5/7', 51, 420, 44, 'Aptly');
+  // sublinhado embaixo do 1º "2" do A (prateleira 1)
+  const segments = [{ x1: 51, x2: 71, y1: 321 + 44 * 0.11, y2: 321 + 44 * 0.11, width: 3.6 }];
+  return { width: 595, height: 842, glyphs, segments, shapes: [] };
+}
+
+describe('cadernos da fanfarra', () => {
+  it('lê cabeçalho, seções, prateleiras, "..." e a/b', () => {
+    const r = readCaderno([page()]);
+    const s = r.sheet;
+    expect([s.title, s.instrument, s.arranger, s.entry, s.formText]).toEqual(['Turma do Funil', 'trombone', 'Lila Pastore', '3/4 - 5', '|| Int | A | A | B ||']);
+    expect(s.sections.map((x) => x.name)).toEqual(['Intr.', 'A', 'B']);
+    expect(s.sections[1]!.cue).toBe('Chegou a turma do funil...');
+    const fmt = (n: (typeof s.sections)[0]['lines'][0][0]) => `${n.fingering.position}e${n.fingering.embouchure}${n.holdBeats ? '…' : ''}${n.alternatives ? '/' + n.alternatives.map((a) => a.position).join() : ''}`;
+    expect(s.sections.map((x) => x.lines.flat().map(fmt).join(' '))).toEqual(['2e2 2e2… 2e2 1e2', '2e1 4e2 1e2 2e2 4e3 3e4', '1e2 5e2/7']);
+  });
+
+  it('vira arranjo com ritmo provisório e a forma do papel', () => {
+    const r = cadernoToImport([page()]);
+    const a = r.arrangement;
+    expect(a.form.map((id) => a.sections.find((s) => s.id === id)!.name)).toEqual(['Intr.', 'A', 'A', 'B']);
+    expect(a.rhythmPending).toHaveLength(3);
+    expect(noteName(a.voices[0]!.notes[0]!.pitch)).toBe('Mi3'); // 2 normal = Mi4 na tabela
+    expect(r.issues[0]!.message).toContain('sem ritmo');
+  });
+});

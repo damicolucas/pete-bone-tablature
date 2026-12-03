@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { applyRhythm, draftArrangement, expandNotes, mergeDraftVoices, noteName, parseFormText, quantizeTaps, sameSectionName, validateBars, type DraftNote, type DraftSheet } from '../src';
+
+const f = (s: string): DraftNote[] =>
+  s.split(' ').map((t) => {
+    const [main, alt] = t.split('/');
+    const parse = (x: string) => ({ position: Number(x[0]) as 1, embouchure: (x.includes('_') ? 1 : x.includes('b') ? 3 : x.includes('o') ? 4 : x.includes('h') ? 5 : 2) as 2 });
+    return { fingering: parse(main!), ...(alt ? { alternatives: [parse(alt)] } : {}), ...(main!.includes('…') ? { holdBeats: 1 } : {}) };
+  });
+
+const turmaBone: DraftSheet = {
+  title: 'Turma do Funil',
+  instrument: 'trombone',
+  voiceName: 'Trombone',
+  arranger: 'Lila Pastore',
+  entry: '3/4 - 5',
+  formText: '|| Int | A | A | B | A | A | B ||',
+  sections: [
+    { name: 'Intr.', lines: [f('2 2… 2 1… 1 2')] },
+    { name: 'A', lines: [f('2_ 4 1 2 4 2 4b 1'), f('1 1 2 4')], cue: 'Chegou a turma do funil...' },
+    { name: 'B', lines: [f('1 5 5 5')] },
+  ],
+};
+
+describe('cadernos sem ritmo', () => {
+  it('nomes de seção do papel', () => {
+    expect(sameSectionName('Intr.', 'Int')).toBe(true);
+    expect(sameSectionName('Intro', 'Introdução')).toBe(true);
+    expect(sameSectionName('A', 'B')).toBe(false);
+  });
+
+  it('lê a forma com repetições, letras juntas e gritos', () => {
+    const names = ['Intr.', 'A', 'B', 'C', 'Solo', 'Verso'];
+    expect(parseFormText('|| Int | A | A | B ||', names).form).toEqual(['Intr.', 'A', 'A', 'B']);
+    expect(parseFormText('|| AA | BB | C | “Tequila!” | A ||', names).form).toEqual(['A', 'A', 'B', 'B', 'C', 'A']);
+    expect(parseFormText('|| Int.x4 | S | V | Int.x2 ||', names)).toEqual({ form: ['Intr.', 'Intr.', 'Intr.', 'Intr.', 'Solo', 'Verso', 'Intr.', 'Intr.'], unknown: [] });
+    expect(parseFormText('|| A | Cantar AeB | B ||', names).unknown).toEqual(['Cantar AeB']);
+  });
+
+  it('vira arranjo: notas da tabela, uma colcheia cada, linha nova = compasso novo', () => {
+    const { arrangement: a, issues } = draftArrangement(turmaBone);
+    expect(issues).toEqual([]);
+    expect(a.form.map((id) => a.sections.find((s) => s.id === id)!.name)).toEqual(['Intr.', 'A', 'A', 'B', 'A', 'A', 'B']);
+    const A = a.sections.find((s) => s.name === 'A')!;
+    expect(A.bars).toHaveLength(3); // 8 colcheias (2 compassos de 2/4) + linha de 4
+    expect(A.cue).toBe('Chegou a turma do funil...');
+    const notes = a.voices[0]!.notes.filter((n) => A.bars.some((b) => b.id === n.bar));
+    // tabela do trombone escrita = real + 12: 2 sublinhado = Lá3 escrito = Lá2 real
+    expect(noteName(notes[0]!.pitch)).toBe('La2');
+    expect(notes[0]!.fingering).toEqual({ position: 2, embouchure: 1 });
+    expect(notes.map((n) => n.dur)).toEqual(Array(12).fill(240));
+    // "..." segura um tempo a mais
+    const intro = a.voices[0]!.notes.filter((n) => a.sections[0]!.bars.some((b) => b.id === n.bar));
+    expect(intro.map((n) => n.dur)).toEqual([240, 720, 240, 720, 240, 240]);
+    expect(a.rhythmPending).toHaveLength(3);
+    expect(validateBars(a).filter((i) => i.severity === 'error')).toEqual([]);
+  });
+
+  it('a/b: "3/6" guarda a outra linha', () => {
+    const { arrangement: a } = draftArrangement({ ...turmaBone, instrument: 'trompete', voiceName: 'Trompete', sections: [{ name: 'A', lines: [f('4b 3o/6')] }] });
+    const n = a.voices[0]!.notes[1]!;
+    expect(n.alternatives).toHaveLength(1);
+    expect(n.pitch - n.alternatives![0]!).toBe(12);
+  });
+
+  it('avisa nota fora da tabela', () => {
+    const { issues } = draftArrangement({ ...turmaBone, sections: [{ name: 'A', lines: [f('7h')] }] });
+    expect(issues.some((i) => i.message.includes('não existe'))).toBe(true);
+  });
+
+  it('junta trombone e trompete na mesma música', () => {
+    const bone = draftArrangement(turmaBone).arrangement;
+    const pete = draftArrangement({ ...turmaBone, instrument: 'trompete', voiceName: 'Trompete', sections: [{ name: 'Int', lines: [f('1 1 1 1 1 1 1 1 1 1 1 1')] }, { name: 'A', lines: [f('1 2')] }] }).arrangement;
+    const both = mergeDraftVoices(bone, pete);
+    expect(both.voices.map((v) => v.name)).toEqual(['Trombone', 'Trompete']);
+    expect(both.sections).toHaveLength(3);
+    expect(both.sections[0]!.bars).toHaveLength(3); // a intro do trompete precisa de 3 compassos
+    expect(both.rhythmPending).toHaveLength(5);
+    const barIds = new Set(both.sections.flatMap((s) => s.bars.map((b) => b.id)));
+    expect(both.voices[1]!.notes.every((n) => barIds.has(n.bar))).toBe(true);
+  });
+});
+
+describe('ritmo por toque', () => {
+  it('quantiza na grade e segura enquanto a tecla está apertada', () => {
+    // 120 bpm: semínima = 0,5 s
+    const taps = [
+      { down: 10.0, up: 10.2 }, // colcheia
+      { down: 10.26, up: 10.7 }, // ~semínima (levemente atrasada)
+      { down: 10.75, up: 10.8 }, // solta logo, mas a próxima vem 1 tempo depois → pausa
+      { down: 11.5, up: 12.4 },
+    ];
+    expect(quantizeTaps(taps, { bpm: 120, grid: 240 })).toEqual([
+      { start: 0, dur: 240 },
+      { start: 240, dur: 480 },
+      { start: 720, dur: 240 },
+      { start: 1440, dur: 960 },
+    ]);
+  });
+
+  it('nunca põe duas notas no mesmo lugar', () => {
+    const r = quantizeTaps([{ down: 0, up: 0.05 }, { down: 0.03, up: 0.1 }], { bpm: 100, grid: 240 });
+    expect(r[1]!.start).toBe(240);
+  });
+
+  it('aplica numa seção, com anacruse, e tira o aviso de ritmo provisório', () => {
+    const a = draftArrangement(turmaBone).arrangement;
+    const A = a.sections.find((s) => s.name === 'A')!;
+    const timings = Array.from({ length: 12 }, (_, i) => ({ start: i * 480, dur: 480 }));
+    const b = applyRhythm(a, a.voices[0]!.id, A.id, timings, { pickup: 480, bpm: 120 });
+    const A2 = b.sections.find((s) => s.id === A.id)!;
+    expect(A2.bars[0]).toMatchObject({ pickup: true, length: 480, tempoBpm: 120 });
+    expect(A2.bars).toHaveLength(7); // anacruse + 11 tempos em 2/4 → 6 compassos
+    expect(b.rhythmPending!.some((p) => p.sectionId === A.id)).toBe(false);
+    expect(validateBars(b).filter((i) => i.severity === 'error')).toEqual([]);
+    const played = expandNotes(b, b.voices[0]!);
+    expect(played.length).toBeGreaterThan(0);
+  });
+});

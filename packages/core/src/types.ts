@@ -45,6 +45,13 @@ export interface Arrangement {
   /** Andamento inicial, em semínimas por minuto. */
   tempoBpm: number;
   sections: Section[];
+  /**
+   * Trechos com ritmo provisório (vieram de um caderno sem ritmo): cada nota
+   * vale uma colcheia até alguém marcar o ritmo de verdade (toque no editor).
+   */
+  rhythmPending?: { voiceId: string; sectionId: string }[];
+  /** Observações do cartão que não viraram notas (ex.: "Intro: 1ª trBones 1 | 2ª +trBones 2"). */
+  remarks?: string[];
   /** Ids de seção na ordem tocada, ex.: ['intro','A','A','B']. */
   form: string[];
   voices: Voice[];

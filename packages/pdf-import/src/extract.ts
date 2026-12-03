@@ -19,6 +19,10 @@ export interface Glyph {
   size: number;
   /** Largura do caractere (avanço), em pontos. */
   w: number;
+  /** Modo de desenho do texto (0 preenchido, 1 só contorno, 2 preenchido + contorno…). */
+  mode?: number;
+  /** Cor do preenchimento (#rrggbb), quando o PDF informa. */
+  fill?: string;
 }
 
 export interface Segment {
@@ -73,16 +77,27 @@ export async function extractPage(page: PDFPageProxy): Promise<PageContent> {
   let tlm: M = [1, 0, 0, 1, 0, 0];
   let fontName = '';
   let fontSize = 1;
+  let textMode = 0;
+  let fill = '#000000';
+  let charSpacing = 0;
+  let wordSpacing = 0;
+  let hScale = 1;
+  let leading = 0;
+  const gstack: { textMode: number; fill: string }[] = [];
   type Pending = { pts: { x: number; y: number }[]; subpaths: { x: number; y: number }[][]; curves: boolean };
   let pending = null as Pending | null;
 
   const fontNames = new Map<string, string>();
+  // nomes de glifo da /Differences (ex.: "two.tab") quando a fonte não traz Unicode
+  const glyphNames = new Map<string, (string | null)[]>();
+  let names: (string | null)[] = [];
   const realFont = (ref: string) => {
     if (!fontNames.has(ref)) {
       let name = ref;
       try {
-        const f = page.commonObjs.get(ref) as { name?: string } | undefined;
+        const f = page.commonObjs.get(ref) as { name?: string; differences?: (string | null)[] } | undefined;
         if (f?.name) name = f.name;
+        if (f?.differences?.length) glyphNames.set(ref, f.differences);
       } catch {
         /* fonte ainda não carregada */
       }
@@ -99,8 +114,11 @@ export async function extractPage(page: PDFPageProxy): Promise<PageContent> {
     switch (fn) {
       case OPS.save:
         stack.push({ ctm, lw: lineWidth });
+        gstack.push({ textMode, fill });
         break;
       case OPS.restore: {
+        const g = gstack.pop();
+        if (g) ({ textMode, fill } = g);
         const s = stack.pop();
         if (s) {
           ctm = s.ctm;
@@ -120,7 +138,43 @@ export async function extractPage(page: PDFPageProxy): Promise<PageContent> {
         break;
       case OPS.setFont:
         fontName = realFont(args[0] as string);
+        names = glyphNames.get(args[0] as string) ?? [];
         fontSize = args[1] as number;
+        break;
+      case OPS.setTextRenderingMode:
+        textMode = args[0] as number;
+        break;
+      case OPS.setFillRGBColor:
+        fill = typeof args[0] === 'string' ? (args[0] as string) : rgbHex(args as number[]);
+        break;
+      case OPS.setFillGray:
+        fill = rgbHex([args[0] as number, args[0] as number, args[0] as number]);
+        break;
+      case OPS.setFillCMYKColor: {
+        const [c, m, y, k] = args as number[];
+        fill = rgbHex([(1 - c!) * (1 - k!), (1 - m!) * (1 - k!), (1 - y!) * (1 - k!)]);
+        break;
+      }
+      case OPS.setCharSpacing:
+        charSpacing = args[0] as number;
+        break;
+      case OPS.setWordSpacing:
+        wordSpacing = args[0] as number;
+        break;
+      case OPS.setHScale:
+        hScale = (args[0] as number) / 100;
+        break;
+      case OPS.setLeading:
+        leading = args[0] as number;
+        break;
+      case OPS.setLeadingMoveText:
+        leading = -(args[1] as number);
+        tlm = mul([1, 0, 0, 1, args[0] as number, args[1] as number], tlm);
+        tm = tlm;
+        break;
+      case OPS.nextLine:
+        tlm = mul([1, 0, 0, 1, 0, -leading], tlm);
+        tm = tlm;
         break;
       case OPS.setTextMatrix:
         tm = tlm = args as M;
@@ -133,15 +187,20 @@ export async function extractPage(page: PDFPageProxy): Promise<PageContent> {
         const trm = mul(tm, ctm);
         const scale = Math.hypot(trm[2], trm[3]) * fontSize;
         let adv = 0;
-        for (const g of args[0] as ({ unicode: string; width: number } | number)[]) {
+        for (const g of args[0] as ({ unicode: string; width: number; originalCharCode?: number; fontChar?: string } | number)[]) {
           if (typeof g === 'number') {
-            adv -= (g / 1000) * fontSize;
+            adv -= (g / 1000) * fontSize * hScale;
             continue;
           }
           const p = flip(apply(trm, adv, 0));
-          if (g.unicode.trim()) glyphs.push({ ch: g.unicode, font: fontName, x: p.x, y: p.y, size: scale, w: (g.width / 1000) * scale });
-          adv += (g.width / 1000) * fontSize;
+          // fontes sem tabela Unicode (comum no Illustrator): usa o código do caractere
+          const code = g.originalCharCode ?? 0;
+          const ch = g.unicode.trim() && g.unicode.charCodeAt(0) >= 32 ? g.unicode : charFromName(names[code]) ?? (code > 32 ? String.fromCharCode(code) : '');
+          if (ch) glyphs.push({ ch, font: fontName, x: p.x, y: p.y, size: scale, w: (g.width / 1000) * scale * hScale, mode: textMode, fill });
+          adv += ((g.width / 1000) * fontSize + charSpacing + (g.unicode === ' ' ? wordSpacing : 0)) * hScale;
         }
+        // o próximo texto continua de onde este parou (Illustrator escreve em pedaços)
+        tm = mul([1, 0, 0, 1, adv, 0], tm);
         break;
       }
       case OPS.constructPath: {
@@ -213,4 +272,24 @@ export async function extractPage(page: PDFPageProxy): Promise<PageContent> {
     }
   }
   return { width, height, glyphs, segments, shapes };
+}
+
+function rgbHex(c: number[]): string {
+  const h = (v: number) => Math.round(Math.max(0, Math.min(1, v > 1 ? v / 255 : v)) * 255).toString(16).padStart(2, '0');
+  return `#${h(c[0] ?? 0)}${h(c[1] ?? 0)}${h(c[2] ?? 0)}`;
+}
+
+const NAMED: Record<string, string> = {
+  zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9',
+  hyphen: '-', period: '.', comma: ',', asciitilde: '~', slash: '/', bar: '|', parenleft: '(', parenright: ')',
+  quotedblleft: '“', quotedblright: '”', ellipsis: '…', colon: ':', numbersign: '#', flat: '♭', sharp: '♯', endash: '–', emdash: '—',
+};
+/** "two.tab" → "2"; "A.sc" → "A". */
+function charFromName(name: string | null | undefined): string | undefined {
+  if (!name) return undefined;
+  const base = name.split('.')[0]!;
+  if (NAMED[base]) return NAMED[base];
+  if (/^[A-Za-z]$/.test(base)) return base;
+  if (/^uni[0-9A-F]{4}$/.test(base)) return String.fromCharCode(parseInt(base.slice(3), 16));
+  return undefined;
 }
