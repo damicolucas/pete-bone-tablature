@@ -32,6 +32,13 @@ describe('cartão de lira', () => {
     expect(new Set(found)).toEqual(ids);
   });
 
+  it('mostra x2 na seção, a frase da letra e a entrada', () => {
+    const { svg } = renderCardSvg(card);
+    expect(svg).toContain('x2 · 2/4');
+    expect(svg).toContain('“Chegou a turma do funil...”');
+    expect(svg).toContain('Ent: 3/4 - 5');
+  });
+
   it('folha A4 leva 4 cartões', () => {
     const r = renderSheetSvg([card, card, card, card, card]);
     expect(r.pages).toBe(2);

@@ -38,7 +38,18 @@ export interface CardSectionHeader {
   name: string;
   meter: string;
   tempoBpm: number;
+  /** Quantas vezes seguidas a seção toca na forma ("x2" no cartão, como na HONK). */
+  times: number;
 }
+
+/** Frase da letra que fecha a seção, alinhada à direita no fim dela. */
+export interface CardCue {
+  kind: 'cue';
+  sectionId: string;
+  text: string;
+}
+
+export type CardBlock = CardSectionHeader | CardLine | CardCue;
 
 export interface CardLayout {
   title: string;
@@ -50,7 +61,9 @@ export interface CardLayout {
   instrument: Instrument;
   /** "Intro | A | A | B ||" */
   formLabel: string;
-  blocks: (CardSectionHeader | CardLine)[];
+  /** Entrada/contagem ("Ent: …") no cabeçalho. */
+  entry?: string;
+  blocks: CardBlock[];
 }
 
 export interface CardOptions {
@@ -93,7 +106,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
   const resolved = resolveBars(arr);
   const fingerings = toFingering(arr, voice);
   const notesByBar = groupNotes(voice);
-  const blocks: (CardSectionHeader | CardLine)[] = [];
+  const blocks: CardBlock[] = [];
   const lastSectionId = arr.sections.at(-1)?.id;
 
   // ligadura que passa do fim de uma linha para o começo da próxima
@@ -102,7 +115,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
   for (const s of arr.sections) {
     const first = resolved.get(s.bars[0]?.id ?? '')!;
     if (!first) continue;
-    blocks.push({ kind: 'section', sectionId: s.id, name: s.name, meter: meterLabel(first.meter), tempoBpm: first.tempoBpm });
+    blocks.push({ kind: 'section', sectionId: s.id, name: s.name, meter: meterLabel(first.meter), tempoBpm: first.tempoBpm, times: maxRun(arr.form, s.id) });
 
     const pickups: Bar[] = [];
     let i = 0;
@@ -208,6 +221,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
 
       blocks.push({ kind: 'line', width: lineWidth, pickupWidth, items: dedupeBarlines(items) });
     });
+    if (s.cue) blocks.push({ kind: 'cue', sectionId: s.id, text: s.cue });
   }
 
   const names = new Map(arr.sections.map((s) => [s.id, s.name]));
@@ -220,6 +234,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
     voiceName: voice.name,
     instrument: voice.instrument,
     formLabel: `${arr.form.map((id) => names.get(id) ?? id).join(' | ')} ||`,
+    ...(arr.entry ? { entry: arr.entry } : {}),
     blocks,
   };
 }
@@ -287,4 +302,15 @@ function dedupeBarlines(items: LineItem[]): LineItem[] {
     seen.add(it.x);
     return true;
   });
+}
+
+/** Maior sequência seguida de `id` na forma (A A B A A B → A: 2). */
+function maxRun(form: string[], id: string): number {
+  let best = 0;
+  let run = 0;
+  for (const f of form) {
+    run = f === id ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return Math.max(1, best);
 }

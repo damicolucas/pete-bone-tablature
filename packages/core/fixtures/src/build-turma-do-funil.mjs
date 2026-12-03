@@ -94,6 +94,7 @@ const arrangement = {
   ensemble: 'Bocas Malditas',
   arranger: 'Lila Pastore',
   version: 3,
+  entry: '3/4 - 5', // como no cabeçalho da HONK (significado a confirmar)
   meter: { beats: 2, unit: 4 },
   tempoBpm: 120,
   sections: [
@@ -101,13 +102,14 @@ const arrangement = {
     {
       id: 'A',
       name: 'A',
+      cue: 'Chegou a turma do funil...',
       bars: aBody,
       endings: [
         { number: 1, bars: [{ id: 'A-16a' }] },
         { number: 2, bars: [{ id: 'A-16b' }] },
       ],
     },
-    { id: 'B', name: 'B', bars: Array.from({ length: 15 }, (_, i) => ({ id: `B-${i + 1}` })) },
+    { id: 'B', name: 'B', cue: 'Eu bebo sem compromisso...', bars: Array.from({ length: 15 }, (_, i) => ({ id: `B-${i + 1}` })) },
   ],
   form: ['intro', 'A', 'A', 'B', 'A', 'A', 'B'],
   voices: [{ id: 'trombone-1', name: 'Trombone', instrument: 'trombone', notes }],

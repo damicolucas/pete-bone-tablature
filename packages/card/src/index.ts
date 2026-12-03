@@ -1,4 +1,4 @@
-import type { BarlineStyle, CardLayout, CardLine, CardSectionHeader, Fingering, LineItem } from '@pbtab/core';
+import type { BarlineStyle, CardCue, CardLayout, CardLine, CardSectionHeader, Fingering, LineItem } from '@pbtab/core';
 
 /** Cartão de lira: A4 em pé reduzido a 10 cm de altura. */
 export const LYRE_CARD = { widthMm: 210 * (100 / 297), heightMm: 100 } as const;
@@ -102,8 +102,9 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
   const avail = size.heightMm - top - legendH - pad * 0.8;
   const nLines = card.blocks.filter((b) => b.kind === 'line').length;
   const nSecs = card.blocks.filter((b) => b.kind === 'section').length;
-  // linha = 1, cabeçalho de seção = 0,45 linha
-  const lineH = Math.min(size.heightMm * 0.11, avail / (nLines + 0.45 * nSecs));
+  const nCues = card.blocks.filter((b) => b.kind === 'cue').length;
+  // linha = 1, cabeçalho de seção = 0,45 linha, frase da letra = 0,3 linha
+  const lineH = Math.min(size.heightMm * 0.11, avail / (nLines + 0.45 * nSecs + 0.3 * nCues));
   // o número não pode ser mais largo que a casa de uma colcheia na linha mais apertada
   const eighthMm = Math.min(...card.blocks.filter((b): b is CardLine => b.kind === 'line').map((l) => (240 * w) / l.width), Infinity);
   const f: Frame = { pad, w, lineH, secH: lineH * 0.45, note: Math.min(lineH * 0.5, eighthMm * 1.6) };
@@ -124,7 +125,10 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
     fit: size.widthMm - 2 * pad,
   });
   y += bandH;
-  out += text(size.widthMm / 2, y + formH * 0.7, `Forma: ${card.formLabel}`, formH * 0.55, { anchor: 'middle', family: UI, weight: 700 });
+  if (card.entry) {
+    out += text(pad, y + formH * 0.7, `Forma: ${card.formLabel}`, formH * 0.5, { family: UI, weight: 700, fit: size.widthMm * 0.68 });
+    out += text(size.widthMm - pad, y + formH * 0.7, `Ent: ${card.entry}`, formH * 0.5, { anchor: 'end', family: UI, weight: 700 });
+  } else out += text(size.widthMm / 2, y + formH * 0.7, `Forma: ${card.formLabel}`, formH * 0.55, { anchor: 'middle', family: UI, weight: 700 });
   y += formH;
   out += `<line x1="0" y1="${r2(y)}" x2="${r2(size.widthMm)}" y2="${r2(y)}" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
@@ -132,6 +136,9 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
     if (b.kind === 'section') {
       out += sectionHeader(b, pad, y, f);
       y += f.secH;
+    } else if (b.kind === 'cue') {
+      out += cue(b, size.widthMm - pad, y, f);
+      y += f.lineH * 0.3;
     } else {
       out += line(b, pad, y, f);
       y += f.lineH;
@@ -140,6 +147,12 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
 
   out += legend(size, size.heightMm - legendH, legendH, pad);
   return { body: out, noteMm: f.note };
+}
+
+/** Frase da letra no fim da seção, em itálico, alinhada à direita (como na HONK). */
+function cue(c: CardCue, right: number, y: number, f: Frame): string {
+  const fs = f.lineH * 0.17;
+  return `<text x="${r2(right)}" y="${r2(y + f.lineH * 0.2)}" font-family="${esc(UI)}" font-size="${r2(fs)}" font-style="italic" fill="#333" text-anchor="end">“${esc(c.text)}”</text>`;
 }
 
 function sectionHeader(s: CardSectionHeader, x: number, y: number, f: Frame): string {
@@ -153,8 +166,8 @@ function sectionHeader(s: CardSectionHeader, x: number, y: number, f: Frame): st
   return (
     `<rect x="${r2(x)}" y="${r2(by)}" width="${r2(bw)}" height="${r2(box)}" fill="none" stroke="${INK}" stroke-width="${r2(box * 0.08)}"/>` +
     text(x + bw / 2, by + box * 0.8, name, fs, { anchor: 'middle', family: UI, weight: 800 }) +
-    text(x + bw + box * 0.4, by + box * 0.72, `${s.meter} · ${tempo} bpm`, fs * 0.62, { family: UI, weight: 600, fill: '#555' }) +
-    `<line x1="${r2(x + bw + box * 0.4 + fs * 0.62 * 7.2)}" y1="${r2(by + box / 2)}" x2="${r2(x + f.w)}" y2="${r2(by + box / 2)}" stroke="${INK}" stroke-width="${r2(box * 0.07)}"/>`
+    text(x + bw + box * 0.4, by + box * 0.72, `${s.times > 1 ? `x${s.times} · ` : ''}${s.meter} · ${tempo} bpm`, fs * 0.62, { family: UI, weight: 600, fill: '#555' }) +
+    `<line x1="${r2(x + bw + box * 0.4 + fs * 0.62 * (s.times > 1 ? 9.6 : 7.2))}" y1="${r2(by + box / 2)}" x2="${r2(x + f.w)}" y2="${r2(by + box / 2)}" stroke="${INK}" stroke-width="${r2(box * 0.07)}"/>`
   );
 }
 

@@ -5,6 +5,7 @@
   "ensemble": "Bocas Malditas",
   "arranger": "Lila Pastore",
   "version": 3,
+  "entry": "3/4 - 5",
   "meter": {
     "beats": 2,
     "unit": 4
@@ -39,6 +40,7 @@
     {
       "id": "A",
       "name": "A",
+      "cue": "Chegou a turma do funil...",
       "bars": [
         {
           "id": "A-0",
@@ -118,6 +120,7 @@
     {
       "id": "B",
       "name": "B",
+      "cue": "Eu bebo sem compromisso...",
       "bars": [
         {
           "id": "B-1"
