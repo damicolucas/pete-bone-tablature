@@ -198,7 +198,8 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
         break;
       }
       case 'note':
-        out += noteGlyphs(X(it.x), X(it.x) + half, numY, it.options, f.note);
+        // data-note permite ao app destacar a nota que está tocando
+        out += `<g data-note="${esc(it.noteId)}">` + noteGlyphs(X(it.x), X(it.x) + half, numY, it.options, f.note) + '</g>';
         break;
     }
   }
@@ -306,6 +307,7 @@ function text(
   o: { anchor?: 'start' | 'middle' | 'end'; family: string; weight?: number; fill?: string; fit?: number },
 ): string {
   const len = o.fit ? ` textLength="${r2(o.fit)}" lengthAdjust="spacingAndGlyphs"` : '';
-  const fitAttr = o.fit && s.length * size * 0.42 > o.fit ? len : '';
+  // título longo (ou fonte de reserva mais larga): comprime para caber na faixa
+  const fitAttr = o.fit && s.length * size * 0.38 > o.fit ? len : '';
   return `<text x="${r2(x)}" y="${r2(y)}" font-family="${esc(o.family)}" font-size="${r2(size)}" font-weight="${o.weight ?? 400}" fill="${o.fill ?? INK}" text-anchor="${o.anchor ?? 'start'}"${fitAttr}>${esc(s)}</text>`;
 }

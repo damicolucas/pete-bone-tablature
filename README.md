@@ -9,7 +9,7 @@ App para criar, ouvir e imprimir tablaturas de fanfarra no método de posições
 | Fase | Situação |
 | --- | --- |
 | 0 – Fundação (`packages/core`) | ✅ modelo por compasso, tabelas, escolha de posição, validação, forma |
-| 1 – MVP | 🟡 cartão de lira em SVG (`packages/card`) pronto; próximos: app web, player, editor, repertório |
+| 1 – MVP | 🟡 cartão de lira (`packages/card`) e app web de testes (`apps/web`: cartão, player, folha A4, importar/exportar). Próximos: editor e repertório |
 
 ## Desenvolvimento
 
@@ -18,4 +18,7 @@ Requer Node 22 e pnpm 10.
 ```
 pnpm i
 pnpm test
+pnpm --filter @pbtab/web dev     # app em http://localhost:5173
 ```
+
+O app é publicado no GitHub Pages a cada push na `main` (ative em Settings → Pages → Source: GitHub Actions).

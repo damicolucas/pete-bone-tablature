@@ -25,6 +25,13 @@ describe('cartão de lira', () => {
     expect(svg).toMatch(/<line [^>]*stroke-width="[\d.]+"\/>/);
   });
 
+  it('cada nota leva data-note, para o app destacar a que está tocando', () => {
+    const { svg } = renderCardSvg(card);
+    const ids = new Set(arr.voices[0]!.notes.map((n) => n.id));
+    const found = [...svg.matchAll(/data-note="([^"]+)"/g)].map((m) => m[1]!);
+    expect(new Set(found)).toEqual(ids);
+  });
+
   it('folha A4 leva 4 cartões', () => {
     const r = renderSheetSvg([card, card, card, card, card]);
     expect(r.pages).toBe(2);
