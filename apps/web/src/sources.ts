@@ -28,7 +28,7 @@ export interface SourceEntry {
   load: () => Promise<{ file: File; version: string }>;
 }
 
-const SUPPORTED = /\.(pbtab\.json|json|pdf|musicxml|mxl|xml)$/i;
+const SUPPORTED = /\.(pbtab\.json|json|pdf|musicxml|mxl|xml|mscz|mscx)$/i;
 
 /** Arquivo que o app sabe ler? */
 export const isSupported = (name: string) => SUPPORTED.test(name) && !/(^|\/)\./.test(name);

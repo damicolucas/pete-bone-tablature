@@ -50,8 +50,8 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
           + Nova música
         </button>
         <label className="file">
-          <input id="import" type="file" multiple accept=".pdf,application/pdf,.musicxml,.mxl,.xml,.json,application/json" disabled={busy} onChange={(e) => void onFiles(e.target.files)} />
-          {busy ? 'Lendo partitura…' : 'Importar PDF, MusicXML ou .pbtab.json'}
+          <input id="import" type="file" multiple accept=".pdf,application/pdf,.musicxml,.mxl,.xml,.mscz,.mscx,.json,application/json" disabled={busy} onChange={(e) => void onFiles(e.target.files)} />
+          {busy ? 'Lendo…' : 'Importar caderno, partitura ou .pbtab.json'}
         </label>
         <Field label="Buscar" grow>
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título, fanfarra, artista" />
@@ -76,7 +76,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
       </ul>
       {!songs.length && <p className="hint">Nenhuma música encontrada.</p>}
       <p className="hint">
-        PDF: só os gerados por programa de partitura (Sibelius, MuseScore, Finale); foto ou PDF escaneado ainda não. MusicXML: .musicxml, .xml ou .mxl.
+        Cadernos da fanfarra em PDF (trBone/trPete, números ou nomes): entram com ritmo provisório — marque depois em Editar → Ritmo por toque. Partitura: PDF gerado por programa (Sibelius, MuseScore, Finale), MusicXML (.musicxml, .xml, .mxl) ou o arquivo do MuseScore (.mscz). Foto ou PDF escaneado ainda não.
       </p>
     </div>
   );

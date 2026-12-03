@@ -27,7 +27,36 @@ const FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3]; // B E A D G C F
 const SEMI = [0, 2, 4, 5, 7, 9, 11];
 
 const isMusicFont = (f: string) => /opus|maestro|bravura|leland|emmentaler|petrucci|jazz|reprise/i.test(f) && !/text/i.test(f);
-const isMusicTextFont = (f: string) => /opus.*text|text.*opus|maestro.*text/i.test(f);
+const isMusicTextFont = (f: string) => /opus.*text|text.*opus|maestro.*text|leland\s*text|bravura\s*text|petaluma\s*text/i.test(f);
+
+/**
+ * Fontes SMuFL (MuseScore 4: Leland; Dorico: Bravura) usam códigos da área privada.
+ * Traduz para os caracteres das fontes Opus/Sibelius, que o leitor já entende.
+ */
+const SMUFL: Record<number, string> = {
+  0xe050: '&', 0xe062: '?',
+  0xe0a2: 'w', 0xe0a3: '˙', 0xe0a4: 'œ',
+  0xe4e3: '∑', 0xe4e4: 'Ó', 0xe4e5: 'Œ', 0xe4e6: '‰', 0xe4e7: '≈', 0xe4e8: '®',
+  0xe240: 'J', 0xe241: 'j', 0xe242: 'R', 0xe243: 'r',
+  0xe1e7: '™',
+  0xe260: 'b', 0xe261: 'n', 0xe262: '#',
+  0xe080: '0', 0xe081: '1', 0xe082: '2', 0xe083: '3', 0xe084: '4', 0xe085: '5', 0xe086: '6', 0xe087: '7', 0xe088: '8', 0xe089: '9',
+  0xe883: '3',
+  0xeca5: 'q', 0xeca7: 'e', 0xeca3: 'h', 0xe1d5: 'q', 0xe1d7: 'e', 0xe1d3: 'h',
+};
+function normalizeSmufl(pages: PageContent[]): PageContent[] {
+  return pages.map((p) => ({
+    ...p,
+    glyphs: p.glyphs.map((g) => {
+      const code = g.ch.codePointAt(0) ?? 0;
+      const ch = code >= 0xe000 && code <= 0xf8ff ? SMUFL[code] : undefined;
+      if (!ch) return g;
+      // texto musical (andamento, tercina) vira a fonte de texto; o resto, fonte de notas no padrão Opus
+      const text = /text/i.test(g.font) || code === 0xe883;
+      return { ...g, ch, font: text ? 'Opus Text (SMuFL)' : 'Opus (SMuFL)' };
+    }),
+  }));
+}
 
 interface Staff {
   top: number;
@@ -65,7 +94,8 @@ interface Rest {
   tuplet?: number;
 }
 
-export function interpret(pages: PageContent[]): ImportResult {
+export function interpret(input: PageContent[]): ImportResult {
+  const pages = normalizeSmufl(input);
   const issues: ImportIssue[] = [];
   const staves: { staff: Staff; page: PageContent }[] = [];
   for (const page of pages) for (const staff of findStaves(page)) staves.push({ staff, page });
@@ -228,7 +258,7 @@ function findStaves(page: PageContent): Staff[] {
       const x1 = Math.max(...five.map((r) => r.x1));
       const barlines = page.segments
         // barra de compasso toca exatamente a 1ª e a 5ª linha; haste comprida chega perto, mas não exata
-        .filter((s) => Math.abs(s.x1 - s.x2) < 0.05 && Math.abs(Math.min(s.y1, s.y2) - top) < sp * 0.05 && Math.abs(Math.max(s.y1, s.y2) - bottom) < sp * 0.05)
+        .filter((s) => Math.abs(s.x1 - s.x2) < 0.05 && Math.abs(Math.min(s.y1, s.y2) - top) < sp * 0.1 && Math.abs(Math.max(s.y1, s.y2) - bottom) < sp * 0.1)
         .filter((s) => !touchesHead(page, s.x1, top, bottom, sp))
         .map((s) => s.x1);
       // barras grossas (final, dupla) desenhadas como retângulo preenchido

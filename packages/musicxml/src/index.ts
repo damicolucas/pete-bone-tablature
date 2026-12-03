@@ -44,7 +44,7 @@ export function readMusicXmlText(input: string | Uint8Array): string {
   return new TextDecoder().decode(input);
 }
 
-interface MeasureInfo {
+export interface MeasureInfo {
   index: number;
   number: string;
   implicit: boolean;
@@ -58,7 +58,7 @@ interface MeasureInfo {
   endingStop: boolean;
 }
 
-interface RawNote {
+export interface RawNote {
   measure: number;
   start: number;
   dur: number;
@@ -269,7 +269,7 @@ function segments(ms: MeasureInfo[]): Segment[] {
   return out;
 }
 
-function assemble(ms: MeasureInfo[], voicesRaw: { name: string; notes: RawNote[]; transposition: number }[], meta: { title: string; artist?: string; arranger?: string }, issues: ImportIssue[]): ImportResult {
+export function assemble(ms: MeasureInfo[], voicesRaw: { name: string; notes: RawNote[]; transposition: number }[], meta: { title: string; artist?: string; arranger?: string }, issues: ImportIssue[]): ImportResult {
   const segs = segments(ms);
   const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   let auto = 0;
@@ -359,3 +359,5 @@ function assemble(ms: MeasureInfo[], voicesRaw: { name: string; notes: RawNote[]
     },
   };
 }
+
+export { importMuseScore, readMuseScoreText } from './mscore';

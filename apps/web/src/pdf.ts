@@ -27,10 +27,17 @@ export async function importMusicXmlFile(file: File): Promise<ImportResult> {
   return importMusicXml(new Uint8Array(await file.arrayBuffer()));
 }
 
-export type ScoreKind = 'pdf' | 'musicxml' | 'pbtab';
+/** Lê o arquivo do MuseScore (.mscz ou .mscx). */
+export async function importMuseScoreFile(file: File): Promise<ImportResult> {
+  const { importMuseScore } = await import('@pbtab/musicxml');
+  return importMuseScore(new Uint8Array(await file.arrayBuffer()));
+}
+
+export type ScoreKind = 'pdf' | 'musicxml' | 'musescore' | 'pbtab';
 
 export function kindOf(file: File): ScoreKind {
   if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return 'pdf';
   if (/\.(mxl|musicxml|xml)$/i.test(file.name)) return 'musicxml';
+  if (/\.(mscz|mscx)$/i.test(file.name)) return 'musescore';
   return 'pbtab';
 }
