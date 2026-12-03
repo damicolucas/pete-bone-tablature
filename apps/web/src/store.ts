@@ -2,6 +2,7 @@ import { mergeDraftVoices, parseArrangement, type Arrangement } from '@pbtab/cor
 import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
 import { useCallback, useEffect, useState } from 'react';
 import { idbAvailable, idbGet, idbSet } from './idb';
+import { parseLibraryJson } from './library';
 import type { Source } from './sources';
 
 /** Repertório: lista com nome e as músicas na ordem em que o grupo toca. */
@@ -69,8 +70,31 @@ export function useLibrary() {
     void (async () => {
       const [s, l, f] = await Promise.all([idbGet<unknown[]>(SONGS), idbGet<Setlist[]>(SETLISTS), idbGet<Source[]>(SOURCES)]);
       if (!alive) return;
-      if (s) setSongs(parseSongs(s));
-      if (l) setSetlists(l);
+      let songsNow = s ? parseSongs(s) : null;
+      let setlistsNow = l ?? null;
+      // biblioteca embutida na página (ex.: a base da fanfarra): entra uma vez, sem apagar edições
+      const pre = (window as unknown as { __PBTAB_PRELOAD__?: { name?: string } }).__PBTAB_PRELOAD__;
+      const mark = `pbtab.preload.${pre?.name ?? 'base'}`;
+      if (pre && !(await idbGet<boolean>(mark)) && !read(mark, false)) {
+        try {
+          const lib = parseLibraryJson(JSON.stringify(pre));
+          const baseSongs = songsNow ?? parseSongs(read<unknown[]>(SONGS, []));
+          const have = new Set(baseSongs.map((x) => x.id));
+          // a música embutida substitui só as de fábrica que nunca foram mexidas
+          const builtinIds = new Set(BUILTIN.map((b) => b.id));
+          const untouched = (x: Arrangement) => builtinIds.has(x.id) && JSON.stringify(x) === JSON.stringify(BUILTIN.find((b) => b.id === x.id));
+          const replaced = new Set(baseSongs.filter((x) => untouched(x) && lib.songs.some((n) => n.id === x.id)).map((x) => x.id));
+          songsNow = [...baseSongs.filter((x) => !replaced.has(x.id)), ...lib.songs.filter((n) => !have.has(n.id) || replaced.has(n.id))];
+          const baseLists = setlistsNow ?? read<Setlist[]>(SETLISTS, []);
+          setlistsNow = [...baseLists, ...lib.setlists.filter((n) => !baseLists.some((o) => o.id === n.id))];
+          void idbSet(mark, true);
+          write(mark, true);
+        } catch {
+          /* embutido inválido: ignora */
+        }
+      }
+      if (songsNow) setSongs(songsNow);
+      if (setlistsNow) setSetlists(setlistsNow);
       if (f) setSources(f);
       setReady(true);
     })();
