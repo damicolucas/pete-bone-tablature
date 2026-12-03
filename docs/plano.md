@@ -124,6 +124,7 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 - Player: conta como a regente (palavras grandes na tela) antes de entrar; agenda o áudio ~2 s à frente e as notas longas soam ligadas (pausa fixa de 30 ms entre notas).
 - Cartão no estilo HONK: "x2" quando a seção toca duas vezes seguidas, frase da letra no fim da seção, "Ent:" na linha da forma.
 - Aprender: como ler o cartão, tabela de posições tocável, figuras de ritmo no formato do cartão, quiz de posições; no cartão, "Nomes das notas" e "Partitura junto" (destaca junto com o cartão).
+- Base da fanfarra: os cadernos (PDF do Illustrator) entram com posições, prateleiras, seções, forma, entrada e frases da letra, com ritmo provisório (uma colcheia por número); o ritmo de verdade entra pelo toque (Editar → Marcar o ritmo). Trem das Onze, Marchley e Êmorio vêm das partituras do MuseScore, com ritmo. Repertórios das saídas (2025–2026) num arquivo de biblioteca.
 - Escolhas que mudaram do plano: estado com hooks do React (sem Zustand), áudio sintetizado com PeriodicWave (sem samples), IndexedDB próprio (sem idb-keyval).
 
 ## Perguntas em aberto
