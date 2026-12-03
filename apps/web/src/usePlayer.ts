@@ -5,6 +5,7 @@ import { Player, type PlayOptions } from './audio';
 /** Player com destaque das notas dentro de `root` (cartão ou grade do editor, via data-note). */
 export function usePlayer(root: RefObject<HTMLElement | null>) {
   const [playing, setPlaying] = useState(false);
+  const [count, setCount] = useState<string | null>(null);
   const active = useRef<Set<string>>(new Set());
   const player = useMemo(
     () =>
@@ -17,6 +18,7 @@ export function usePlayer(root: RefObject<HTMLElement | null>) {
           active.current = ids;
         },
         () => setPlaying(false),
+        setCount,
       ),
     [root],
   );
@@ -32,7 +34,7 @@ export function usePlayer(root: RefObject<HTMLElement | null>) {
     player.stop();
     setPlaying(false);
   }, [player]);
-  return { playing, play, stop };
+  return { playing, play, stop, count };
 }
 
 /** "A (2ª vez)" para cada item da forma. */

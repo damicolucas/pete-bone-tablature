@@ -4,6 +4,7 @@ import { downloadSetlist, moveItem } from '../library';
 import type { Library, Setlist } from '../store';
 import { ConfirmButton, Field } from '../ui';
 import type { PrintJob } from './PrintView';
+import type { SheetLayout } from '@pbtab/card';
 
 /** Repertórios: listas com nome e a ordem em que a fanfarra toca. */
 export function SetlistsView({ lib, onOpen, onPrint }: { lib: Library; onOpen: (id: string) => void; onPrint: (job: PrintJob) => void }) {
@@ -66,6 +67,7 @@ function SetlistEditor({ setlist, songs, onChange, onOpen, onPrint, onDelete }: 
   const [voiceName, setVoiceName] = useState(voiceNames[0] ?? '');
   const voice = voiceNames.includes(voiceName) ? voiceName : (voiceNames[0] ?? '');
   const [size, setSize] = useState<'lyre' | 'a4'>('lyre');
+  const [perSheet, setPerSheet] = useState<SheetLayout>(6);
   const available = [...songs].sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'));
 
   const setItems = (list: { arrangementId: string }[]) => onChange({ ...setlist, items: list.map((i) => ({ arrangementId: i.arrangementId })) });
@@ -157,15 +159,15 @@ function SetlistEditor({ setlist, songs, onChange, onOpen, onPrint, onDelete }: 
                 ))}
               </select>
             </Field>
-            <div className="row sizes" role="group" aria-label="Tamanho">
-              <button className={size === 'lyre' ? 'on' : ''} onClick={() => setSize('lyre')}>
-                Cartões de lira (4 por folha)
-              </button>
-              <button className={size === 'a4' ? 'on' : ''} onClick={() => setSize('a4')}>
-                A4 inteiro
-              </button>
-            </div>
-            <button className="primary" onClick={() => onPrint({ songs: items.map((i) => i.song), voiceName: voice, size, numbered: true, title: setlist.name })}>
+            <Field label="Por folha A4">
+              <select id="setlist-sheet" value={size === 'a4' ? 'a4' : String(perSheet)} onChange={(e) => (e.target.value === 'a4' ? setSize('a4') : (setSize('lyre'), setPerSheet(Number(e.target.value) as SheetLayout)))}>
+                <option value="6">6 cartões (folha deitada)</option>
+                <option value="8">8 cartões (folha deitada, margem de 5 mm)</option>
+                <option value="4">4 cartões (folha em pé)</option>
+                <option value="a4">1 música por folha (A4 inteiro)</option>
+              </select>
+            </Field>
+            <button className="primary" onClick={() => onPrint({ songs: items.map((i) => i.song), voiceName: voice, size, perSheet, numbered: true, title: setlist.name })}>
               Imprimir {items.length} cartão(ões) numerados
             </button>
           </div>

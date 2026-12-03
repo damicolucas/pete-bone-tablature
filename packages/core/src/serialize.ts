@@ -33,6 +33,7 @@ export function parseArrangement(input: string | unknown): Arrangement {
       else barIds.add(b.id);
     }
   }
+  if (data.countIn !== undefined && (!Array.isArray(data.countIn) || !data.countIn.every((w) => typeof w === 'string'))) p.push('"countIn" deve ser uma lista de palavras');
   for (const v of data.voices as unknown[]) {
     if (!isObj(v) || (v.instrument !== 'trompete' && v.instrument !== 'trombone')) p.push('voz com instrumento desconhecido');
     else if (!Array.isArray(v.notes)) p.push(`voz "${String(v.name)}" sem lista de notas`);

@@ -175,7 +175,7 @@ export function updateSection(arr: Arrangement, sectionId: string, patch: Partia
   const s = a.sections.find((x) => x.id === sectionId);
   if (s) {
     for (const [k, v] of Object.entries(patch)) {
-      if (v === undefined || v === '') delete (s as unknown as Record<string, unknown>)[k];
+      if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete (s as unknown as Record<string, unknown>)[k];
       else (s as unknown as Record<string, unknown>)[k] = v;
     }
   }
@@ -390,10 +390,10 @@ function barOrder(a: Arrangement): Map<string, { start: number }> {
 }
 
 /** Metadados da música. */
-export function updateInfo(arr: Arrangement, patch: Partial<Pick<Arrangement, 'title' | 'artist' | 'ensemble' | 'arranger' | 'version' | 'entry'>>): Arrangement {
+export function updateInfo(arr: Arrangement, patch: Partial<Pick<Arrangement, 'title' | 'artist' | 'ensemble' | 'arranger' | 'version' | 'entry' | 'countIn'>>): Arrangement {
   const a = clone(arr);
   for (const [k, v] of Object.entries(patch)) {
-    if (v === undefined || v === '') delete (a as unknown as Record<string, unknown>)[k];
+    if (v === undefined || v === '' || (Array.isArray(v) && !v.length)) delete (a as unknown as Record<string, unknown>)[k];
     else (a as unknown as Record<string, unknown>)[k] = v;
   }
   return a;

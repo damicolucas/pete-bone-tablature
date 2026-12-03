@@ -52,4 +52,17 @@ describe('cartão de lira', () => {
     expect(named).toContain('>Sol<');
     expect(named.match(/fill="#1f5fbf"/g)!.length).toBeGreaterThan(70);
   });
+
+  it('6 e 8 cartões por folha, com a folha deitada e o cartão no tamanho exato', () => {
+    const six = renderSheetSvg(Array(7).fill(card), LYRE_CARD, { perSheet: 6 });
+    expect(six.pages).toBe(2);
+    expect(six.landscape).toBe(true);
+    expect(six.svg).toContain('width="297mm" height="210mm"');
+    expect(six.svg.split('\n')[0]!.match(/<g transform="translate/g)).toHaveLength(6);
+    const eight = renderSheetSvg(Array(8).fill(card), LYRE_CARD, { perSheet: 8 });
+    expect(eight.pages).toBe(1);
+    const four = renderSheetSvg(Array(4).fill(card), LYRE_CARD, { perSheet: 4 });
+    expect(four.landscape).toBe(false);
+    expect(four.svg).toContain('width="210mm" height="297mm"');
+  });
 });

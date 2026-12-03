@@ -53,3 +53,13 @@ export const DURATIONS = [
   { ticks: 1440, name: 'Mínima pontuada', abbr: 'Mín.', short: '3', key: '' },
   { ticks: 1920, name: 'Semibreve', abbr: 'Semib.', short: '4', key: 't' },
 ];
+
+/** Palavra da contagem da regente, grande no meio da tela, enquanto o player conta. */
+export function CountBubble({ word }: { word: string | null }) {
+  if (word === null) return null;
+  return (
+    <div className="count-bubble" role="status" aria-live="assertive" key={word}>
+      {word}
+    </div>
+  );
+}

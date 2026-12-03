@@ -47,12 +47,28 @@ export function renderCardSvg(card: CardLayout, size: CardSize = LYRE_CARD, opts
 }
 
 /** Folha A4 com até 4 cartões de lira (2 × 2) e marcas de corte. */
-export function renderSheetSvg(cards: CardLayout[], size: CardSize = LYRE_CARD, opts: RenderOptions = {}): { svg: string; pages: number; smallest: number } {
-  const cols = Math.max(1, Math.floor((A4.widthMm - 10) / size.widthMm));
-  const rows = Math.max(1, Math.floor((A4.heightMm - 10) / size.heightMm));
+/** Quantos cartões de lira por folha A4: 4 em pé (2×2), 6 ou 8 com a folha deitada (3×2, 4×2). */
+export type SheetLayout = 4 | 6 | 8;
+
+export const SHEET_LAYOUTS: Record<SheetLayout, { cols: number; rows: number; landscape: boolean }> = {
+  4: { cols: 2, rows: 2, landscape: false },
+  6: { cols: 3, rows: 2, landscape: true },
+  8: { cols: 4, rows: 2, landscape: true },
+};
+
+export function renderSheetSvg(cards: CardLayout[], size: CardSize = LYRE_CARD, opts: RenderOptions & { perSheet?: SheetLayout } = {}): { svg: string; pages: number; smallest: number; landscape: boolean } {
+  const fixed = opts.perSheet ? SHEET_LAYOUTS[opts.perSheet] : null;
+  const landscape = fixed?.landscape ?? false;
+  const W = landscape ? A4.heightMm : A4.widthMm;
+  const H = landscape ? A4.widthMm : A4.heightMm;
+  const cols = fixed?.cols ?? Math.max(1, Math.floor((W - 10) / size.widthMm));
+  const rows = fixed?.rows ?? Math.max(1, Math.floor((H - 10) / size.heightMm));
   const per = cols * rows;
-  const gx = (A4.widthMm - cols * size.widthMm) / (cols + 1);
-  const gy = (A4.heightMm - rows * size.heightMm) / (rows + 1);
+  const gx = (W - cols * size.widthMm) / (cols + 1);
+  const gy = (H - rows * size.heightMm) / (rows + 1);
+  if (gx < 2 || gy < 2) throw new Error(`${per} cartões de ${size.widthMm.toFixed(1)} × ${size.heightMm} mm não cabem numa folha A4.`);
+  // marca de corte não invade o cartão vizinho quando o espaço entre eles é pequeno
+  const mark = Math.max(1, Math.min(3, Math.min(gx, gy) - 1.4));
   const pages: string[] = [];
   let smallest = Infinity;
   for (let p = 0; p < cards.length; p += per) {
@@ -62,17 +78,14 @@ export function renderSheetSvg(cards: CardLayout[], size: CardSize = LYRE_CARD, 
       const y = gy + Math.floor(i / cols) * (size.heightMm + gy);
       const { body, noteMm } = renderCardBody(card, size, opts);
       smallest = Math.min(smallest, noteMm);
-      out += `<g transform="translate(${r2(x)} ${r2(y)})">${body}</g>${cropMarks(x, y, size)}`;
+      out += `<g transform="translate(${r2(x)} ${r2(y)})">${body}</g>${cropMarks(x, y, size, mark)}`;
     });
-    pages.push(
-      `<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297"><rect width="210" height="297" fill="#fff"/>${out}</svg>`,
-    );
+    pages.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}mm" height="${H}mm" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/>${out}</svg>`);
   }
-  return { svg: pages.join('\n'), pages: pages.length, smallest };
+  return { svg: pages.join('\n'), pages: pages.length, smallest, landscape };
 }
 
-function cropMarks(x: number, y: number, s: CardSize): string {
-  const m = 3;
+function cropMarks(x: number, y: number, s: CardSize, m = 3): string {
   const l = (x1: number, y1: number, x2: number, y2: number) =>
     `<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}" stroke="${SOFT}" stroke-width="0.15"/>`;
   const X = [x, x + s.widthMm];
@@ -81,7 +94,7 @@ function cropMarks(x: number, y: number, s: CardSize): string {
   for (const cx of X) for (const cy of Y) {
     const dx = cx === x ? -1 : 1;
     const dy = cy === y ? -1 : 1;
-    out += l(cx + dx * 1, cy, cx + dx * (1 + m), cy) + l(cx, cy + dy * 1, cx, cy + dy * (1 + m));
+    out += l(cx + dx * 0.7, cy, cx + dx * (0.7 + m), cy) + l(cx, cy + dy * 0.7, cx, cy + dy * (0.7 + m));
   }
   return out;
 }

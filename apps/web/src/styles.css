@@ -255,3 +255,13 @@ code { font: 500 0.92em/1.2 ui-monospace, Menlo, monospace; background: color-mi
   .fig-list li { grid-template-columns: 44px 1fr; }
   .fig-list .mini-tab { grid-column: 1 / -1; }
 }
+
+/* contagem da regente */
+.count-bubble { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); min-width: 132px; height: 132px; padding: 0 24px; border-radius: 66px; display: grid; place-items: center; background: var(--ink); color: var(--bg); font: 800 84px/1 'Barlow Condensed', sans-serif; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); pointer-events: none; z-index: 50; animation: count-pop 0.18s ease-out; }
+@keyframes count-pop { from { transform: translate(-50%, -50%) scale(0.8); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .count-bubble { animation: none; } }
+.print-view.landscape .page { width: min(100%, 297mm); }
+@media print {
+  .print-view.landscape .page { width: 297mm; height: 210mm; }
+  .print-view.landscape .page svg { width: 297mm; height: 210mm; }
+}

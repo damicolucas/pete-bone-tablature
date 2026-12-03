@@ -32,6 +32,11 @@ export interface Arrangement {
   arranger?: string;
   /** Entrada/contagem anotada no cabeçalho do cartão (ex.: "Ent: 3/4 - 5" na HONK). */
   entry?: string;
+  /**
+   * Contagem da regente antes de a fanfarra entrar, uma palavra por tempo
+   * (ex.: ["3", "4"] ou ["1", "2", "3", "4"]). O player conta assim. Sem ela, conta um compasso.
+   */
+  countIn?: string[];
   /** v1, v2... vai no rodapé do cartão. */
   version: number;
   /** Fórmula inicial da música. */

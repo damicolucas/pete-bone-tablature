@@ -1,4 +1,4 @@
-import { FIGURES, TABLES, noteName, pitchClassName, positionQuestion, type Cell, type Fingering, type Instrument, type PositionQuestion } from '@pbtab/core';
+import { FIGURES, TABLES, pitchClassName, positionQuestion, type Cell, type Fingering, type Instrument, type PositionQuestion } from '@pbtab/core';
 import { useState } from 'react';
 import { previewNotes } from '../audio';
 import { Digit, Field } from '../ui';
@@ -95,6 +95,11 @@ function PositionTable({ inst }: { inst: Instrument }) {
     <section className="panel">
       <h2>Tabela de posições</h2>
       <p className="hint">Toque numa casa para ouvir. Linhas = posições; colunas = embocaduras (do grave ao agudo). Casas tracejadas são posições alternativas.</p>
+      <p className="hint">
+        {inst === 'trompete'
+          ? 'Os nomes são os que o trompetista lê (1ª posição = Dó, Sol, Dó, Mi, Sol). Num trompete em Si♭, o som que sai é um tom abaixo do nome — o app toca o som real.'
+          : 'Os nomes são os da tabela do grupo. O trombone soa uma oitava abaixo do que a tabela escreve — o app toca o som real.'}
+      </p>
       <div className="pos-table" role="grid" aria-label={`Tabela do ${inst}`}>
         <span />
         {[1, 2, 3, 4, 5].map((e) => (
@@ -108,7 +113,7 @@ function PositionTable({ inst }: { inst: Instrument }) {
       </div>
       {last && (
         <p className="ok" role="status">
-          <Digit f={last} /> = {pitchClassName(last.written)} ({noteName(last.written)} na tabela{inst === 'trompete' ? ', soa um tom abaixo' : ', soa uma oitava abaixo'})
+          <Digit f={last} /> = {pitchClassName(last.written)}
         </p>
       )}
     </section>

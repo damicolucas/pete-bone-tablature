@@ -1,4 +1,4 @@
-import { expandForm, expandNotes, pulses, PPQ, voiceOnLine, type Arrangement, type Instrument, type Voice } from '@pbtab/core';
+import { entryPoint, expandForm, expandNotes, pulses, PPQ, voiceOnLine, type Arrangement, type Instrument, type Voice } from '@pbtab/core';
 
 export interface PlayOptions {
   /** 50–100: porcentagem do andamento escrito. */
@@ -79,11 +79,12 @@ export function brassNote(ctx: BaseAudioContext, out: AudioNode, instrument: Ins
   flt.frequency.setTargetAtTime(f * bright, t, 0.025);
   flt.frequency.setTargetAtTime(f * (bright - 1.5), t + 0.09, 0.12);
   const amp = ctx.createGain();
-  const release = Math.min(0.06, d * 0.3);
+  // soltura curta: a nota segura cheia até o fim e some em ~30 ms (como uma língua no bocal)
+  const release = Math.min(0.025, d * 0.3);
   amp.gain.setValueAtTime(0, t);
   amp.gain.setTargetAtTime(level, t, 0.012);
   amp.gain.setTargetAtTime(level * 0.82, t + 0.06, 0.08);
-  amp.gain.setTargetAtTime(0, t + d - release, release / 3);
+  amp.gain.setTargetAtTime(0, t + d - release, release / 2.5);
   // vibrato discreto depois de 0,3 s
   if (d > 0.45) {
     const lfo = ctx.createOscillator();
@@ -98,6 +99,12 @@ export function brassNote(ctx: BaseAudioContext, out: AudioNode, instrument: Ins
   osc.connect(flt).connect(amp).connect(out);
   osc.start(t);
   osc.stop(t + d + 0.3);
+  // solta os nós quando a nota acaba: o grafo fica pequeno durante a música inteira
+  osc.onended = () => {
+    osc.disconnect();
+    flt.disconnect();
+    amp.disconnect();
+  };
 }
 
 /** Clique do metrônomo: senoide curta com queda exponencial (sem ruído). */
@@ -111,34 +118,64 @@ export function tick(ctx: BaseAudioContext, out: AudioNode, t: number, accent: b
   o.connect(g).connect(out);
   o.start(t);
   o.stop(t + 0.12);
+  o.onended = () => (o.disconnect(), g.disconnect());
+}
+
+/** Algo a agendar no áudio no instante `t` (o player cria os nós só um pouco antes de tocar). */
+export interface AudioEvent {
+  t: number;
+  run: () => void;
+}
+
+/** Palavra da contagem da regente e quando ela é dita. */
+export interface CountMark {
+  t: number;
+  word: string;
 }
 
 /**
- * Agenda a execução num contexto de áudio (tela ou offline). Devolve os
- * destaques (quando cada nota soa) e o fim.
+ * Pausa entre notas: fixa em segundos (não proporcional), para notas longas
+ * soarem ligadas como no instrumento e não "travarem" entre um tempo e outro.
+ */
+export const articulate = (d: number) => d - Math.min(0.03, d * 0.15);
+
+/**
+ * Prepara a execução num contexto de áudio (tela ou offline): contagem da regente,
+ * metrônomo e notas viram eventos com horário. Devolve também os destaques e o fim.
  */
 export function schedule(ctx: BaseAudioContext, out: { music: AudioNode; clicks: AudioNode }, arr: Arrangement, voice: Voice, opts: PlayOptions, startAt: number) {
   const scale = 100 / opts.tempoPct;
   const all = expandForm(arr);
   const played = opts.formIndexes?.length ? all.filter((b) => opts.formIndexes!.includes(b.formIndex)) : all;
   const highlights: Highlight[] = [];
-  if (!played.length) return { highlights, endAt: startAt };
+  const events: AudioEvent[] = [];
+  const counts: CountMark[] = [];
+  if (!played.length) return { highlights, events, counts, endAt: startAt };
   const first = played.find((b) => !b.bar.pickup) ?? played[0]!;
   const pulse = pulses(first.meter);
   const pulseSec = (pulse.ticks / PPQ) * (60 / first.tempoBpm) * scale;
   const pickupSec = played[0]!.bar.pickup ? played[0]!.durSec * scale : 0;
-  const countIn = pulse.count * pulseSec;
-  const t0 = startAt + countIn - pickupSec;
+  const words = entryPoint(arr).count;
+  // o "1" do 1º compasso cheio vem logo depois da última palavra da contagem
+  const downbeat = startAt + Math.max(words.length * pulseSec, pickupSec);
+  const t0 = downbeat - pickupSec;
   const base = played[0]!.startSec;
   const at = (sec: number) => t0 + (sec - base) * scale;
 
-  for (let k = 0; k < pulse.count; k++) tick(ctx, out.clicks, t0 + pickupSec - countIn + k * pulseSec, k === 0);
+  words.forEach((word, k) => {
+    const t = downbeat - (words.length - k) * pulseSec;
+    counts.push({ t, word });
+    events.push({ t, run: () => tick(ctx, out.clicks, t, k === 0) });
+  });
   if (opts.metronome) {
     for (const b of played) {
       if (b.bar.pickup) continue;
       const p = pulses(b.meter);
       const ps = (p.ticks / PPQ) * (60 / b.tempoBpm);
-      for (let k = 0; k < p.count; k++) tick(ctx, out.clicks, at(b.startSec + k * ps), k === 0);
+      for (let k = 0; k < p.count; k++) {
+        const t = at(b.startSec + k * ps);
+        events.push({ t, run: () => tick(ctx, out.clicks, t, k === 0) });
+      }
     }
   }
 
@@ -147,13 +184,14 @@ export function schedule(ctx: BaseAudioContext, out: { music: AudioNode; clicks:
   for (const v of voices) {
     for (const n of expandNotes(arr, voiceOnLine(v, opts.line), played)) {
       const s = at(n.startSec);
-      const d = (n.endSec - n.startSec) * scale;
-      brassNote(ctx, out.music, v.instrument, n.note.pitch, s, d * 0.96, level);
-      if (v.id === voice.id) highlights.push({ t0: s, t1: s + d * 0.96, noteId: n.note.id });
+      const d = articulate((n.endSec - n.startSec) * scale);
+      events.push({ t: s, run: () => brassNote(ctx, out.music, v.instrument, n.note.pitch, s, d, level) });
+      if (v.id === voice.id) highlights.push({ t0: s, t1: s + d, noteId: n.note.id });
     }
   }
+  events.sort((x, y) => x.t - y.t);
   const last = played.at(-1)!;
-  return { highlights, endAt: at(last.startSec + last.durSec) };
+  return { highlights, events, counts, endAt: at(last.startSec + last.durSec) };
 }
 
 /** Player na tela: avisa quais notas estão soando para o cartão destacar. */
@@ -164,9 +202,18 @@ export class Player {
   private highlights: Highlight[] = [];
   private endAt = 0;
 
+  private events: AudioEvent[] = [];
+  private next = 0;
+  private timer = 0;
+  private counts: CountMark[] = [];
+  private countCursor = 0;
+  private word: string | null = null;
+  private countEnd = 0;
+
   constructor(
     private onActive: (ids: Set<string>) => void,
     private onEnd: () => void,
+    private onCount: (word: string | null) => void = () => {},
   ) {}
 
   play(arr: Arrangement, voice: Voice, opts: PlayOptions) {
@@ -177,14 +224,31 @@ export class Player {
     this.out = createOutput(this.ctx, this.ctx.destination);
     const r = schedule(this.ctx, this.out, arr, voice, opts, this.ctx.currentTime + 0.15);
     this.highlights = r.highlights.sort((a, b) => a.t0 - b.t0);
+    this.events = r.events;
+    this.next = 0;
+    this.counts = r.counts;
+    this.countCursor = 0;
+    this.countEnd = r.counts.length ? 2 * r.counts.at(-1)!.t - (r.counts.at(-2)?.t ?? r.counts.at(-1)!.t - 0.5) : 0;
+    this.pump();
+    // agenda em janelas curtas (≈2 s à frente) em vez da música inteira de uma vez
+    this.timer = window.setInterval(this.pump, 50);
     this.cursor = 0;
     this.active.clear();
     this.endAt = r.endAt;
     this.loop();
   }
 
+  private pump = () => {
+    if (!this.ctx) return;
+    const horizon = this.ctx.currentTime + 2;
+    while (this.next < this.events.length && this.events[this.next]!.t < horizon) this.events[this.next++]!.run();
+  };
+
   stop() {
     cancelAnimationFrame(this.raf);
+    clearInterval(this.timer);
+    this.events = [];
+    if (this.word !== null) this.onCount((this.word = null));
     if (this.out && this.ctx) {
       const { nodes, music, clicks } = this.out;
       const now = this.ctx.currentTime;
@@ -210,6 +274,10 @@ export class Player {
     }
     for (const [id, t1] of this.active) if (t1 <= now) (this.active.delete(id), (changed = true));
     if (changed) this.onActive(new Set(this.active.keys()));
+    let word = this.word;
+    while (this.countCursor < this.counts.length && this.counts[this.countCursor]!.t <= now) word = this.counts[this.countCursor++]!.word;
+    if (word !== null && this.countCursor >= this.counts.length && now >= this.countEnd) word = null;
+    if (word !== this.word) this.onCount((this.word = word));
     if (now > this.endAt + 0.3) {
       this.stop();
       this.onEnd();
@@ -236,5 +304,5 @@ export function previewNotes(instrument: Instrument, notes: { midi: number | nul
   preview = { ctx, out };
   const t0 = ctx.currentTime + 0.06;
   for (const b of beats) tick(ctx, out.clicks, t0 + b.t, b.accent);
-  for (const n of notes) if (n.midi !== null) brassNote(ctx, out.music, instrument, n.midi, t0 + n.t, n.d * 0.95);
+  for (const n of notes) if (n.midi !== null) brassNote(ctx, out.music, instrument, n.midi, t0 + n.t, articulate(n.d));
 }

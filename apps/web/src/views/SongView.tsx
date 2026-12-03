@@ -1,14 +1,14 @@
-import { A4, LYRE_CARD, renderCardSvg, renderSheetSvg } from '@pbtab/card';
+import { A4, LYRE_CARD, renderCardSvg } from '@pbtab/card';
 import { layoutCard, lineCount, splitBySections, validateBars, type Arrangement, type ImportResult } from '@pbtab/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadArrangement } from '../library';
 import type { Library } from '../store';
-import { Field } from '../ui';
+import { CountBubble, Field } from '../ui';
 import { formOptions, usePlayer } from '../usePlayer';
 import { EditorView } from './EditorView';
 import { StaffView } from './StaffView';
 
-type Tab = 'card' | 'sheet' | 'edit';
+type Tab = 'card' | 'edit';
 type Size = 'lyre' | 'a4';
 
 export interface SongViewProps {
@@ -30,12 +30,11 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   const [metronome, setMetronome] = useState(true);
   const [allVoices, setAllVoices] = useState(false);
   const [part, setPart] = useState('all');
-  const [copies, setCopies] = useState(4);
   const [added, setAdded] = useState<string | null>(null);
   const [names, setNames] = useState(() => pref('pbtab.names'));
   const [showStaff, setShowStaff] = useState(() => pref('pbtab.staff'));
   const cardRef = useRef<HTMLDivElement>(null);
-  const { playing, play, stop } = usePlayer(cardRef);
+  const { playing, play, stop, count } = usePlayer(cardRef);
 
   useEffect(() => {
     stop();
@@ -47,7 +46,6 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   const [size, setSize] = useState<Size>(() => (lyre.fits ? 'lyre' : 'a4'));
   useEffect(() => setSize(renderCardSvg(layoutCard(song, song.voices[0]!.id), LYRE_CARD).fits ? 'lyre' : 'a4'), [song.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const card = size === 'lyre' ? lyre : renderCardSvg(layout, A4, { names });
-  const sheet = useMemo(() => (tab === 'sheet' ? (size === 'a4' ? { svg: card.svg } : renderSheetSvg(Array(copies).fill(layout), LYRE_CARD, { names })) : null), [tab, copies, layout, size, card.svg, names]);
   const issues = useMemo(() => validateBars(song), [song]);
   const lines = lineCount(voice);
   const parts = useMemo(() => formOptions(song), [song]);
@@ -65,6 +63,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
 
   return (
     <div className="song">
+      <CountBubble word={count} />
       <header className="song-head">
         <div>
           <h1>{song.title}</h1>
@@ -75,9 +74,6 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
         <nav className="tabs" aria-label="Modo">
           <button className={tab === 'card' ? 'on' : ''} onClick={() => setTab('card')}>
             Cartão
-          </button>
-          <button className={tab === 'sheet' ? 'on' : ''} onClick={() => setTab('sheet')}>
-            Folha
           </button>
           <button className={tab === 'edit' ? 'on' : ''} onClick={() => (stop(), setTab('edit'))}>
             Editar
@@ -164,38 +160,21 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
           </div>
           {size === 'lyre' && !lyre.fits && <p className="warn">Não cabe legível no cartão de lira (números com menos de 2,6 mm). Use A4 inteiro ou divida em partes.</p>}
 
-          {tab === 'card' ? (
-            <section className="stage" ref={cardRef}>
-              <div className="card" dangerouslySetInnerHTML={{ __html: card.svg }} />
-              <p className="meta">
-                {size === 'a4' ? 'A4 inteiro' : `Cartão de lira ${LYRE_CARD.widthMm.toFixed(1).replace('.', ',')} × 10 cm`} · números com {card.noteMm.toFixed(1).replace('.', ',')} mm
-              </p>
-              {showStaff && (
-                <>
-                  <h2 className="staff-title">
-                    Partitura · {voice.name} {voice.instrument === 'trombone' ? '(clave de fá, som real)' : '(clave de sol, escrita em Si♭)'}
-                  </h2>
-                  <StaffView song={song} voiceId={voice.id} />
-                  {lines > 1 && <p className="hint">A partitura mostra a 1ª linha das notas a/b.</p>}
-                </>
-              )}
-            </section>
-          ) : (
-            <section className="stage">
-              <div className="row" hidden={size === 'a4'}>
-                <Field label="Cópias por folha">
-                  <select id="copies" value={copies} onChange={(e) => setCopies(Number(e.target.value))}>
-                    {[1, 2, 3, 4].map((n) => (
-                      <option key={n} value={n}>
-                        {n}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-              </div>
-              <div className="sheet" dangerouslySetInnerHTML={{ __html: sheet?.svg ?? '' }} />
-            </section>
-          )}
+          <section className="stage" ref={cardRef}>
+            <div className="card" dangerouslySetInnerHTML={{ __html: card.svg }} />
+            <p className="meta">
+              {size === 'a4' ? 'A4 inteiro' : `Cartão de lira ${LYRE_CARD.widthMm.toFixed(1).replace('.', ',')} × 10 cm`} · números com {card.noteMm.toFixed(1).replace('.', ',')} mm
+            </p>
+            {showStaff && (
+              <>
+                <h2 className="staff-title">
+                  Partitura · {voice.name} {voice.instrument === 'trombone' ? '(clave de fá, som real)' : '(clave de sol, como o trompetista lê)'}
+                </h2>
+                <StaffView song={song} voiceId={voice.id} />
+                {lines > 1 && <p className="hint">A partitura mostra a 1ª linha das notas a/b.</p>}
+              </>
+            )}
+          </section>
 
           {report && report.arrangement.id === song.id && (
             <section className="panel">

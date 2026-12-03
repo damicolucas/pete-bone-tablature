@@ -120,7 +120,8 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 ### Como está no app (dez/2026)
 
 - Biblioteca, repertórios e fontes no IndexedDB; app instalável e funciona sem internet (PWA).
-- Repertório: listas com nome, arrastar ou ↑↓ para reordenar, impressão numerada de uma voz (4 por folha), arquivo de repertório com as músicas dentro.
+- Repertório: listas com nome, arrastar ou ↑↓ para reordenar, impressão numerada de uma voz (6 por folha deitada, ou 8 ou 4), arquivo de repertório com as músicas dentro. A tela da música não tem mais a "folha" com cópias.
+- Player: conta como a regente (palavras grandes na tela) antes de entrar; agenda o áudio ~2 s à frente e as notas longas soam ligadas (pausa fixa de 30 ms entre notas).
 - Cartão no estilo HONK: "x2" quando a seção toca duas vezes seguidas, frase da letra no fim da seção, "Ent:" na linha da forma.
 - Aprender: como ler o cartão, tabela de posições tocável, figuras de ritmo no formato do cartão, quiz de posições; no cartão, "Nomes das notas" e "Partitura junto" (destaca junto com o cartão).
 - Escolhas que mudaram do plano: estado com hooks do React (sem Zustand), áudio sintetizado com PeriodicWave (sem samples), IndexedDB próprio (sem idb-keyval).
@@ -128,9 +129,9 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 ## Perguntas em aberto
 
 - [x] Medida do cartão de lira: 70,7 × 100 mm (A4 em escala). Falta testar impresso no ensaio.
-- [ ] Turma do Funil: a referência é o cartão HONK SP. O que significa "Ent: 3/4 - 5" no cabeçalho?
-- [ ] Ritmo da HONK conferido só com o áudio da v1: confirmar no ensaio a intro e o fim do A.
-- [ ] Transposição do trompete com gravação do grupo.
+- [x] "Ent:" é a contagem da regente antes de a fanfarra entrar (na cabeça ou no contratempo), diferente em cada música. No app: texto do cartão + contagem que o ▶ usa (`countIn`), e a posição de entrada é calculada pela anacruse. Falta: o que exatamente "3/4 - 5" conta na Turma do Funil.
+- [x] Ritmo da HONK: parecido o bastante (dá para ajustar o andamento no player).
+- [ ] Transposição do trompete: o app assume trompete em Si♭ com nomes escritos (1ª posição = Dó, Sol, Dó…). Conferir com os cadernos de tablatura do grupo (trompete e trombone).
 - [ ] Quantas vozes por arranjo.
 - [ ] Repertório: 2/4, 3/4, 4/4, 6/8 — algum outro?
 - [ ] Onde publicar o app: GitHub Pages pronto no repositório (falta ativar em Settings → Pages → Source: GitHub Actions).

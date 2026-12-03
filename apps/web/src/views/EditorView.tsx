@@ -30,6 +30,9 @@ import {
   setTempoFrom,
   toFingering,
   updateInfo,
+  defaultCount,
+  entryPoint,
+  parseCount,
   updateNote,
   updateSection,
   updateVoice,
@@ -43,7 +46,7 @@ import {
   type Position,
 } from '@pbtab/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ConfirmButton, Digit, DURATIONS, Field, METERS, parseMeter } from '../ui';
+import { ConfirmButton, CountBubble, Digit, DURATIONS, Field, METERS, parseMeter } from '../ui';
 import { usePlayer } from '../usePlayer';
 
 type Panel = 'notes' | 'bars' | 'sections' | 'voices' | 'info';
@@ -72,7 +75,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
   const [preview, setPreview] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const gridRef = useRef<HTMLDivElement>(null);
-  const { playing, play, stop } = usePlayer(gridRef);
+  const { playing, play, stop, count } = usePlayer(gridRef);
 
   const resolved = useMemo(() => resolveBars(song), [song]);
   const fingerings = useMemo(() => toFingering(song, voice), [song, voice]);
@@ -217,6 +220,7 @@ export function EditorView({ song, onChange }: { song: Arrangement; onChange: (a
 
   return (
     <div className="editor">
+      <CountBubble word={count} />
       <div className="ed-top row">
         <Field label="Voz" grow>
           <select id="ed-voice" value={voice.id} onChange={(e) => (setVoiceId(e.target.value), setSelected(null))}>
@@ -633,11 +637,27 @@ function InfoPanel({ song, commit }: { song: Arrangement; commit: (a: Arrangemen
       </div>
       <div className="row">
         {field('artist', 'Artista original')}
-        {field('entry', 'Entrada (cabeçalho do cartão)', 'Ex.: 3/4 - 5')}
         <Field label="Versão">
           <input type="number" min={1} defaultValue={song.version} key={song.version} onBlur={(e) => Number(e.target.value) !== song.version && commit(() => updateInfo(song, { version: Math.max(1, Number(e.target.value)) }))} />
         </Field>
       </div>
+      <h2>Entrada</h2>
+      <div className="row">
+        {field('entry', 'No cartão (Ent:)', 'Ex.: 3/4 - 5')}
+        <Field label="Contagem da regente (uma palavra por tempo)" grow>
+          <input
+            id="count-in"
+            defaultValue={(song.countIn ?? []).join(' ')}
+            key={(song.countIn ?? []).join(' ')}
+            placeholder={defaultCount(song).join(' ')}
+            onBlur={(e) => {
+              const words = parseCount(e.target.value);
+              if (words.join(' ') !== (song.countIn ?? []).join(' ')) commit(() => updateInfo(song, { countIn: words }));
+            }}
+          />
+        </Field>
+      </div>
+      <p className="hint">{entryPoint(song).text} O ▶ conta assim antes de começar. Para entrar no contratempo ou mais cedo, ajuste a anacruse no painel Compasso.</p>
     </section>
   );
 }
