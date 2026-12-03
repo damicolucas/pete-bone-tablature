@@ -71,9 +71,9 @@ Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 
 | Fase | Entrega | Pronto quando |
 | --- | --- | --- |
 | 0 – Fundação | Modelo, tabelas, `toFingering`, validação, (de)serialização | Turma do Funil existe como JSON e passa nos testes ✅ |
-| 1 – MVP | Editor em grade, vozes, player, cartão PDF, compartilhar | Um integrante monta uma música nova e imprime o cartão |
-| 2 – Importação | PDF de programa de partitura ✅ e MusicXML/MIDI → vozes com posições automáticas | Partitura baixada da internet vira tablatura revisável em < 5 min |
-| 3 – Educação | Partitura sincronizada, lições, quizzes | Quem só lê tablatura identifica figuras rítmicas básicas |
+| 1 – MVP | Editor em grade, vozes, player, cartão PDF, compartilhar, repertório, biblioteca offline | Um integrante monta uma música nova e imprime o cartão ✅ (falta testar no ensaio) |
+| 2 – Importação | PDF de programa de partitura ✅, MusicXML ✅ (MIDI depois) e fontes de músicas (pasta, URL, Google Drive) ✅ | Partitura baixada da internet vira tablatura revisável em < 5 min |
+| 3 – Educação | Partitura sincronizada ✅, nomes das notas ✅, tabela de posições, figuras de ritmo e quiz ✅ | Quem só lê tablatura identifica figuras rítmicas básicas |
 | 4 – Extras | Contas/biblioteca compartilhada, OMR, edição colaborativa | Decidir após uso real |
 
 ### Histórias do MVP
@@ -113,7 +113,17 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 3. `expandForm` — forma → linha do tempo: 1ª casa quando a seção se repete em seguida, senão 2ª; anacruse não toca na repetição imediata. ✅
 4. `layoutCard` — modelo → primitivas de desenho por linha (régua, números, traços, barras, casas, anacruse, continuação de ligadura). ✅ Desenho em SVG em `packages/card` (`renderCardSvg`, `renderSheetSvg`). ✅
 5. `importPdf` — PDF gerado por programa de partitura (Sibelius, MuseScore, Finale) → arranjo, no navegador: pdf.js extrai símbolos da fonte musical e traços; o importador reconhece pautas, barras, alturas (clave, armadura, acidentes), duração (cabeça, vigas, bandeirolas, pontos, quiálteras), ligaduras de prolongamento, fórmulas, andamentos e nomes de seção, e avisa compassos que não fecham e acordes. ✅ (`packages/pdf-import`)
-6. `importMusicXml` — MusicXML/MIDI → arranjo. (fase 2, mesma prioridade do PDF)
+6. `importMusicXml` — MusicXML (.musicxml/.xml/.mxl) → arranjo: transposição, repetições e casas viram seções e forma; acordes ficam com a nota de cima, com aviso. ✅ (`packages/musicxml`)
+7. `toStaff` — voz → compassos de partitura (figuras alinhadas ao tempo, pausas, ligaduras entre compassos, tercinas, acidente só quando muda no compasso). Desenhado com VexFlow no app. ✅
+8. Fontes de músicas (`apps/web/src/sources.ts`) — pasta do computador (File System Access; em outros navegadores, leitura única da pasta), endereço (página de pasta, índice JSON ou arquivo; ex.: `npx http-server --cors` numa pasta local) e pasta do Google Drive (OAuth só leitura, precisa de um Client ID). Sincronizar importa só o que é novo ou mudou. ✅
+
+### Como está no app (dez/2026)
+
+- Biblioteca, repertórios e fontes no IndexedDB; app instalável e funciona sem internet (PWA).
+- Repertório: listas com nome, arrastar ou ↑↓ para reordenar, impressão numerada de uma voz (4 por folha), arquivo de repertório com as músicas dentro.
+- Cartão no estilo HONK: "x2" quando a seção toca duas vezes seguidas, frase da letra no fim da seção, "Ent:" na linha da forma.
+- Aprender: como ler o cartão, tabela de posições tocável, figuras de ritmo no formato do cartão, quiz de posições; no cartão, "Nomes das notas" e "Partitura junto" (destaca junto com o cartão).
+- Escolhas que mudaram do plano: estado com hooks do React (sem Zustand), áudio sintetizado com PeriodicWave (sem samples), IndexedDB próprio (sem idb-keyval).
 
 ## Perguntas em aberto
 
@@ -123,4 +133,5 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 - [ ] Transposição do trompete com gravação do grupo.
 - [ ] Quantas vozes por arranjo.
 - [ ] Repertório: 2/4, 3/4, 4/4, 6/8 — algum outro?
-- [ ] Onde publicar o app.
+- [ ] Onde publicar o app: GitHub Pages pronto no repositório (falta ativar em Settings → Pages → Source: GitHub Actions).
+- [ ] Google Drive: criar o Client ID da fanfarra (passo a passo no app, em Músicas → Fontes → Google Drive).
