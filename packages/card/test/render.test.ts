@@ -65,4 +65,16 @@ describe('cartão de lira', () => {
     expect(four.landscape).toBe(false);
     expect(four.svg).toContain('width="210mm" height="297mm"');
   });
+
+  it('a/b apertado (notas curtas) fica uma linha em cima da outra, sem barra', () => {
+    const dense = structuredClone(arr);
+    const v = dense.voices[0]!;
+    const bar = dense.sections[1]!.bars[1]!.id;
+    v.notes = v.notes.filter((n) => n.bar !== bar);
+    for (let i = 0; i < 8; i++) v.notes.push({ id: `d${i}`, bar, start: i * 120, dur: 120, pitch: 53, alternatives: [41] });
+    const svg = renderCardSvg(layoutCard(dense, v.id)).svg;
+    const g = svg.slice(svg.indexOf('data-note="d0"'), svg.indexOf('data-note="d1"'));
+    expect(g).not.toContain('>/<');
+    expect(g.match(/<text/g)!.length).toBeGreaterThanOrEqual(2);
+  });
 });

@@ -148,7 +148,7 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
   for (const ds of sheet.sections) {
     const sid = uniqueSectionId(ds.name, sections);
     const bars: Bar[] = [];
-    for (const line of ds.lines) {
+    for (const line of octaveLines(ds.lines, sheet.instrument, issues, ds.name)) {
       let t = 0;
       const first = bars.length;
       for (const dn of line) {
@@ -480,5 +480,41 @@ export function adoptWithCadernoFingerings(source: Arrangement, sourceVoiceId: s
     const { fingering: _f, altFingerings: _a, ...rest } = n;
     return { ...rest, ...(c.fingering ? { fingering: c.fingering } : {}), ...(c.alternatives ? { alternatives: c.alternatives } : {}), ...(c.altFingerings ? { altFingerings: c.altFingerings } : {}) };
   });
+  return out;
+}
+
+/**
+ * Seção escrita em duas linhas com as mesmas notas uma oitava acima/abaixo (ex.: as duas
+ * intros da Verdinha): são opções, cada um toca a que alcança. Viram linhas a/b de uma linha só.
+ */
+function octaveLines(lines: DraftNote[][], instrument: Instrument, issues: ImportIssue[], name: string): DraftNote[][] {
+  const pitch = (n: DraftNote) => cellAt(n.fingering, instrument)?.concert;
+  const out: DraftNote[][] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const a = lines[i]!;
+    const b = lines[i + 1];
+    // só quando a seção é exatamente essas duas linhas (uma frase escrita em duas alturas);
+    // quase todas as notas (90%) uma oitava acima/abaixo — o papel às vezes tem um deslize
+    const octave =
+      lines.length === 2 &&
+      b &&
+      a.length >= 4 &&
+      a.length === b.length &&
+      !a.some((n) => n.alternatives) &&
+      !b.some((n) => n.alternatives) &&
+      a.filter((n, k) => {
+        const p = pitch(n);
+        const q = pitch(b[k]!);
+        return p !== undefined && q !== undefined && Math.abs(p - q) === 12;
+      }).length >=
+        a.length * 0.9;
+    if (octave) {
+      out.push(a.map((n, k) => ({ ...n, alternatives: [b[k]!.fingering], holdBeats: Math.max(n.holdBeats ?? 0, b[k]!.holdBeats ?? 0) || undefined })));
+      issues.push({ message: `${name}: duas linhas iguais com uma oitava de diferença viraram linhas a/b (cada um toca a sua).` });
+      i++;
+      continue;
+    }
+    out.push(a);
+  }
   return out;
 }

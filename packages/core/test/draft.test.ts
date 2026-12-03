@@ -220,4 +220,19 @@ describe('ritmo por toque', () => {
     delete b.rhythmPending;
     expect(mergeDraftVoices(a, b).rhythmPending).toBeUndefined();
   });
+
+  it('intro escrita duas vezes, uma oitava acima e outra abaixo, vira a/b (toca uma só)', () => {
+    // trombone: 1 = Fá, 6_ (6ª posição, 1ª prateleira) = Fá uma oitava abaixo
+    const hi = f('1 1 1 1');
+    const lo: DraftNote[] = [1, 2, 3, 4].map(() => ({ fingering: { position: 6, embouchure: 1 } }));
+    const { arrangement, issues } = draftArrangement({ ...turmaBone, sections: [{ name: 'Int', lines: [hi, lo] }] });
+    const notes = arrangement.voices[0]!.notes;
+    expect(notes).toHaveLength(4);
+    expect(notes.every((n) => n.alternatives?.[0] === n.pitch - 12)).toBe(true);
+    expect(notes[0]!.altFingerings).toEqual([{ position: 6, embouchure: 1 }]);
+    expect(issues.some((i) => i.message.includes('oitava'))).toBe(true);
+    // linhas diferentes continuam em sequência; numa seção maior, a oitava pode ser a frase repetida
+    expect(draftArrangement({ ...turmaBone, sections: [{ name: 'A', lines: [f('1 2 1 2'), f('4 4 4 4')] }] }).arrangement.voices[0]!.notes).toHaveLength(8);
+    expect(draftArrangement({ ...turmaBone, sections: [{ name: 'A', lines: [hi, lo, f('2 2')] }] }).arrangement.voices[0]!.notes).toHaveLength(10);
+  });
 });

@@ -244,7 +244,7 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
           const k = Math.max(0.65, Math.min(1, (slotW * 1.15) / need));
           const label = f.names ? (new Set(it.names).size === 1 ? it.names[0]! : it.names.join('/')) : '';
           const nameSvg = label ? text(X(it.x) + slotW / 2, y + L * 0.41, label, Math.min(L * 0.13, (slotW * 1.5) / Math.max(2, label.length * 0.55)), { anchor: 'middle', family: UI, weight: 600, fill: '#1f5fbf' }) : '';
-          out += `<g data-note="${esc(it.noteId)}">` + nameSvg + noteGlyphs(X(it.x), X(it.x) + slotW / 2, numY, it.options, f.note * k) + '</g>';
+          out += `<g data-note="${esc(it.noteId)}">` + nameSvg + noteGlyphs(X(it.x), X(it.x) + slotW / 2, numY, it.options, f.note * k, slotW) + '</g>';
         }
         break;
     }
@@ -286,11 +286,16 @@ function barline(x: number, y1: number, y2: number, style: BarlineStyle, sw: num
  */
 const ALT_SCALE = 0.78;
 
-function noteGlyphs(slotLeft: number, cx: number, baseY: number, options: (Fingering | null)[], full: number): string {
+function noteGlyphs(slotLeft: number, cx: number, baseY: number, options: (Fingering | null)[], full: number, slotW = Infinity): string {
   const size = options.length > 1 ? full * ALT_SCALE : full;
   const gw = size * 0.5;
   const slash = size * 0.28;
   const total = options.length * gw + (options.length - 1) * slash;
+  // a/b sem espaço lado a lado (notas curtas): uma linha em cima da outra, como no caderno
+  if (options.length > 1 && total > slotW * 1.05) {
+    const small = full * Math.min(0.62, 1.1 / options.length);
+    return options.map((o, i) => digit(cx, baseY - (options.length - 1 - i) * small * 0.92, o, small)).join('');
+  }
   // número sozinho: centrado no ponto; grupo a/b: começa na borda da casa, para não invadir a barra
   let x = options.length > 1 ? slotLeft + full * 0.08 : cx - total / 2;
   let out = '';
