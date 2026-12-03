@@ -7,21 +7,10 @@
  * (duração) → ligaduras de prolongamento → compassos com tempo de início.
  * Tudo o que não fecha vira um aviso, para revisar no app.
  */
-import { PPQ, ticksPerBar, type Arrangement, type Bar, type Instrument, type Meter, type NoteEvent, type Section } from '@pbtab/core';
+import { PPQ, slugify, ticksPerBar, type Arrangement, type Bar, type ImportIssue, type ImportResult, type Instrument, type Meter, type NoteEvent, type Section } from '@pbtab/core';
 import type { Glyph, PageContent, Shape } from './extract';
 
-export interface ImportIssue {
-  /** Número do compasso na partitura (1, 2, 3...). */
-  bar?: number;
-  message: string;
-}
-
-export interface ImportResult {
-  arrangement: Arrangement;
-  issues: ImportIssue[];
-  /** Resumo para mostrar ao usuário. */
-  summary: { bars: number; notes: number; sections: string[]; instrument: Instrument; writtenTransposition: number };
-}
+export type { ImportIssue, ImportResult };
 
 /* ---------- vocabulário da fonte musical (Opus, usada pelo Sibelius) ---------- */
 const HEAD_BLACK = new Set(['œ']);
@@ -538,10 +527,4 @@ const fmt = (ticks: number) => {
   return Number.isInteger(q) ? `${q} tempo${q === 1 ? '' : 's'}` : `${q.toFixed(2).replace('.', ',')} tempos`;
 };
 
-const slug = (s: string) =>
-  s
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'importada';
+const slug = slugify;

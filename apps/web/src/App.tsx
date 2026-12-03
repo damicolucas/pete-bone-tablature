@@ -3,8 +3,8 @@ import { layoutCard, lineCount, validateBars, type Arrangement } from '@pbtab/co
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from './audio';
 import { downloadArrangement, loadLibrary, readArrangementFile, saveLibrary } from './library';
-import { importPdfFile } from './pdf';
-import type { ImportResult } from '@pbtab/pdf-import';
+import { importMusicXmlFile, importPdfFile, kindOf } from './pdf';
+import type { ImportResult } from '@pbtab/core';
 
 type View = 'card' | 'sheet';
 type Size = 'lyre' | 'a4';
@@ -91,10 +91,10 @@ export function App() {
     if (!file) return;
     setBusy(true);
     try {
-      const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+      const kind = kindOf(file);
       let imported: Arrangement;
-      if (isPdf) {
-        const r = await importPdfFile(file);
+      if (kind !== 'pbtab') {
+        const r = kind === 'pdf' ? await importPdfFile(file) : await importMusicXmlFile(file);
         imported = r.arrangement;
         setReport({ ...r, file: file.name });
       } else {
@@ -242,10 +242,10 @@ export function App() {
 
       {report && report.arrangement.id === arr.id && (
         <section className="panel">
-          <h2>Importado de PDF</h2>
+          <h2>Partitura importada</h2>
           <p className="hint">
-            {report.file}: {report.summary.bars} compassos, {report.summary.notes} notas, {report.summary.instrument}
-            {report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela do trompete)' : ''}. Seções: {report.summary.sections.join(', ')}.
+            {report.file}: {report.summary.bars} compassos, {report.summary.notes} notas.{' '}
+            {report.summary.voices?.length ? `Vozes: ${report.summary.voices.join(', ')}.` : `${report.summary.instrument}${report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela do trompete)' : ''}.`} Seções: {report.summary.sections.join(', ')}.
           </p>
           {report.issues.length === 0 ? (
             <p className="ok">Todos os compassos fecharam. Confira as notas com a partitura antes de imprimir.</p>
@@ -280,13 +280,13 @@ export function App() {
         <h2>Arquivos</h2>
         <div className="row">
           <label className="file">
-            <input id="import" type="file" accept=".pdf,application/pdf,.json,application/json" disabled={busy} onChange={(e) => void onImport(e.target.files?.[0])} />
-            {busy ? 'Lendo partitura…' : 'Importar PDF ou .pbtab.json'}
+            <input id="import" type="file" accept=".pdf,application/pdf,.musicxml,.mxl,.xml,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml,.json,application/json" disabled={busy} onChange={(e) => void onImport(e.target.files?.[0])} />
+            {busy ? 'Lendo partitura…' : 'Importar PDF, MusicXML ou .pbtab.json'}
           </label>
           <button onClick={() => downloadArrangement(arr)}>Exportar esta música</button>
         </div>
         {error && <p className="error">{error}</p>}
-        <p className="hint">PDF: só os gerados por programa de partitura (Sibelius, MuseScore, Finale). Foto ou PDF escaneado ainda não. Próximas etapas: MusicXML, editor e repertório.</p>
+        <p className="hint">PDF: só os gerados por programa de partitura (Sibelius, MuseScore, Finale); foto ou PDF escaneado ainda não. MusicXML: .musicxml, .xml ou .mxl, exportados pelo MuseScore, Sibelius, Finale ou baixados da internet.</p>
       </section>
     </div>
   );

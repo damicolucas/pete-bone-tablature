@@ -1,4 +1,4 @@
-import type { ImportResult } from '@pbtab/pdf-import';
+import type { ImportResult } from '@pbtab/core';
 
 /**
  * Lê um PDF de partitura no próprio navegador (sem servidor).
@@ -18,4 +18,18 @@ export async function importPdfFile(file: File): Promise<ImportResult> {
   } finally {
     void doc.destroy();
   }
+}
+
+/** Lê MusicXML (.musicxml, .xml) ou MusicXML comprimido (.mxl). */
+export async function importMusicXmlFile(file: File): Promise<ImportResult> {
+  const { importMusicXml } = await import('@pbtab/musicxml');
+  return importMusicXml(new Uint8Array(await file.arrayBuffer()));
+}
+
+export type ScoreKind = 'pdf' | 'musicxml' | 'pbtab';
+
+export function kindOf(file: File): ScoreKind {
+  if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') return 'pdf';
+  if (/\.(mxl|musicxml|xml)$/i.test(file.name)) return 'musicxml';
+  return 'pbtab';
 }
