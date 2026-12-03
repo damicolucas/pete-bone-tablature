@@ -14,8 +14,8 @@ método de posições 1–7 + 5 embocaduras. Plano completo: `docs/plano.md`.
 - Embocaduras: 1 sublinhado, 2 normal, 3 negrito, 4 contorno, 5 contorno + barra em cima.
 - `a/b` = linhas alternativas paralelas: cada músico escolhe UMA linha e segue nela até o fim do trecho.
   Nunca é acorde (acorde = duas vozes). Num trecho com linhas, toda nota traz todas ("2/2" quando iguais).
-- Fixture de referência: `packages/core/fixtures/bocas-malditas-trombone.json`, gerada por
-  `packages/core/fixtures/src/build-bocas-malditas.mjs` (editar o script, não o JSON).
+- Fixture de referência: `packages/core/fixtures/turma-do-funil-trombone.json`, gerada por
+  `packages/core/fixtures/src/build-turma-do-funil.mjs` (editar o script, não o JSON).
 - Interface, mensagens de erro e textos em português (pt-BR). Código e identificadores em inglês.
 - Toda mudança no `core` vem com teste.
 

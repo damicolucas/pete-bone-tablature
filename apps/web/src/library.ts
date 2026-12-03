@@ -1,10 +1,10 @@
 import { parseArrangement, stringifyArrangement, type Arrangement } from '@pbtab/core';
-import bocas from '@pbtab/core/fixtures/bocas-malditas-trombone.json';
+import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
 
 const KEY = 'pbtab.library.v1';
 
 /** Músicas que vêm com o app. */
-export const BUILTIN: Arrangement[] = [parseArrangement(bocas)];
+export const BUILTIN: Arrangement[] = [parseArrangement(turma)];
 
 /** Biblioteca local: fica só neste aparelho/navegador. */
 export function loadLibrary(): Arrangement[] {

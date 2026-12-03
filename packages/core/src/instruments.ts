@@ -31,7 +31,7 @@ const TROMBONE: readonly Row[] = [
 
 /**
  * Nota escrita = som real + TRANSPOSE.
- * Trombone: confirmado no áudio de Bocas Malditas (tabela La3 soa La2).
+ * Trombone: confirmado no áudio de Turma do Funil (tabela La3 soa La2).
  * Trompete em Si♭: soa um tom abaixo do escrito (a confirmar com gravação do grupo).
  */
 export const TRANSPOSE: Record<Instrument, number> = { trombone: 12, trompete: 2 };

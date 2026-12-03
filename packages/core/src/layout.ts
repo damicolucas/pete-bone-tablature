@@ -39,6 +39,7 @@ export interface CardSectionHeader {
 export interface CardLayout {
   title: string;
   artist?: string;
+  ensemble?: string;
   arranger?: string;
   version: number;
   voiceName: string;
@@ -209,6 +210,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
   return {
     title: arr.title,
     artist: arr.artist,
+    ensemble: arr.ensemble,
     arranger: arr.arranger,
     version: arr.version,
     voiceName: voice.name,

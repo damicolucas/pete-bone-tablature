@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
-  "id": "bocas-malditas",
-  "title": "Bocas Malditas",
-  "artist": "Turma do Funil",
+  "id": "turma-do-funil",
+  "title": "Turma do Funil",
+  "ensemble": "Bocas Malditas",
   "arranger": "Lila Pastore",
   "version": 3,
   "meter": {

@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { parseArrangement, type Arrangement } from '../src';
 
-export function loadBocas(): Arrangement {
-  const url = new URL('../fixtures/bocas-malditas-trombone.json', import.meta.url);
+export function loadTurma(): Arrangement {
+  const url = new URL('../fixtures/turma-do-funil-trombone.json', import.meta.url);
   return parseArrangement(readFileSync(url, 'utf8'));
 }
 

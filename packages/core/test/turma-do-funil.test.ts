@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { expandForm, expandNotes, notesInOrder, parseArrangement, stringifyArrangement, toFingering, validateBars } from '../src';
-import { loadBocas } from './helpers';
+import { loadTurma } from './helpers';
 
-const arr = loadBocas();
+const arr = loadTurma();
 const voice = arr.voices[0]!;
 
-describe('Bocas Malditas – trombone (fixture de referência)', () => {
+describe('Turma do Funil – trombone (fixture de referência)', () => {
   it('é válida', () => {
     expect(validateBars(arr)).toEqual([]);
   });

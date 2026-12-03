@@ -12,7 +12,7 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "fixtures": "node fixtures/src/build-bocas-malditas.mjs"
+    "fixtures": "node fixtures/src/build-turma-do-funil.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

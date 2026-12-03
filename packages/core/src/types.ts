@@ -23,8 +23,12 @@ export interface Fingering {
 export interface Arrangement {
   schemaVersion: 1;
   id: string;
+  /** Nome da música. */
   title: string;
+  /** Artista ou compositor original, se houver. */
   artist?: string;
+  /** Fanfarra/grupo dono do arranjo (vai no cabeçalho do cartão). */
+  ensemble?: string;
   arranger?: string;
   /** v1, v2... vai no rodapé do cartão. */
   version: number;

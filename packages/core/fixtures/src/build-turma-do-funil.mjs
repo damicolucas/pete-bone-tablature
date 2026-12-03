@@ -1,4 +1,4 @@
-// Gera fixtures/bocas-malditas-trombone.json a partir da transcrição compacta.
+// Gera fixtures/turma-do-funil-trombone.json a partir da transcrição compacta.
 // Notas: cartão HONK SP (Arr. Lila Pastore), a versão que o grupo toca hoje.
 // Ritmo: áudio "Turma do Funil – Trombone (metrônomo)", que acompanha o cartão v1.
 // Diferenças da v1: intro com uma linha só (Mi-Mi, Mi-Fá, Fá-Mi) e B7 em Si♭ grave.
@@ -89,9 +89,9 @@ for (let i = 1; i <= 15; i++) aBody.push({ id: `A-${i}` });
 
 const arrangement = {
   schemaVersion: 1,
-  id: 'bocas-malditas',
-  title: 'Bocas Malditas',
-  artist: 'Turma do Funil',
+  id: 'turma-do-funil',
+  title: 'Turma do Funil',
+  ensemble: 'Bocas Malditas',
   arranger: 'Lila Pastore',
   version: 3,
   meter: { beats: 2, unit: 4 },
@@ -113,6 +113,6 @@ const arrangement = {
   voices: [{ id: 'trombone-1', name: 'Trombone', instrument: 'trombone', notes }],
 };
 
-const out = fileURLToPath(new URL('../bocas-malditas-trombone.json', import.meta.url));
+const out = fileURLToPath(new URL('../turma-do-funil-trombone.json', import.meta.url));
 writeFileSync(out, JSON.stringify(arrangement, null, 2) + '\n');
 console.log(`ok: ${notes.length} notas → ${out}`);

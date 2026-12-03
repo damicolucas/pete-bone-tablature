@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { layoutCard, type CardLine, type LineItem } from '../src';
-import { loadBocas, tiny } from './helpers';
+import { loadTurma, tiny } from './helpers';
 
-const arr = loadBocas();
+const arr = loadTurma();
 const card = layoutCard(arr, 'trombone-1');
 const lines = card.blocks.filter((b): b is CardLine => b.kind === 'line');
 const of = <K extends LineItem['kind']>(l: CardLine, k: K) => l.items.filter((i): i is Extract<LineItem, { kind: K }> => i.kind === k);
 const digits = (l: CardLine) => of(l, 'note').map((n) => n.options.map((o) => (o ? `${o.position}${o.embouchure !== 2 ? `e${o.embouchure}` : ''}` : '?')).join('/'));
 
-describe('layoutCard – Bocas Malditas', () => {
+describe('layoutCard – Turma do Funil', () => {
   it('cabeçalho e forma', () => {
     expect(card.formLabel).toBe('Intro | A | A | B | A | A | B ||');
     expect(card.blocks.filter((b) => b.kind === 'section').map((b) => b.kind === 'section' && `${b.name} ${b.meter} ${Math.round(b.tempoBpm)}`)).toEqual([

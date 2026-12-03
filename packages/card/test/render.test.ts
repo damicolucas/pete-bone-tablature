@@ -3,7 +3,7 @@ import { layoutCard, parseArrangement } from '@pbtab/core';
 import { describe, expect, it } from 'vitest';
 import { LYRE_CARD, renderCardSvg, renderSheetSvg } from '../src';
 
-const arr = parseArrangement(readFileSync(new URL('../../core/fixtures/bocas-malditas-trombone.json', import.meta.url), 'utf8'));
+const arr = parseArrangement(readFileSync(new URL('../../core/fixtures/turma-do-funil-trombone.json', import.meta.url), 'utf8'));
 const card = layoutCard(arr, 'trombone-1');
 
 describe('cartão de lira', () => {
@@ -13,7 +13,7 @@ describe('cartão de lira', () => {
     expect(svg).toMatch(/width="70.71mm" height="100mm"/);
   });
 
-  it('Bocas Malditas cabe legível', () => {
+  it('Turma do Funil cabe legível', () => {
     const r = renderCardSvg(card);
     expect(r.fits).toBe(true);
     expect(r.noteMm).toBeGreaterThan(2.6);

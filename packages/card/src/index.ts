@@ -109,7 +109,8 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
   let out = `<rect x="0" y="0" width="${r2(size.widthMm)}" height="${size.heightMm}" fill="#fff" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
   // cabeçalho: ficha técnica, faixa com música + voz, forma
-  const meta = [card.title, card.artist, card.arranger && `Arr. ${card.arranger}`, `v${card.version}`].filter(Boolean).join(' – ');
+  // ficha técnica: fanfarra · arranjador · versão (como nos cartões do grupo)
+  const meta = [card.ensemble, card.artist, card.arranger && `Arranjo: ${card.arranger}`, `v${card.version}`].filter(Boolean).join(' – ');
   let y = pad * 0.6;
   out += text(size.widthMm / 2, y + metaH * 0.75, meta, metaH * 0.7, { anchor: 'middle', family: FONT, fill: '#333' });
   y += metaH;

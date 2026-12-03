@@ -10,7 +10,7 @@ Hoje a fanfarra lê a tablatura em papel, muitas vezes recortado e preso no inst
 
 **Para quem:** integrantes da fanfarra (trompete e trombone), a maioria sem formação musical. Vários montam arranjos.
 
-**A prova de conceito validou** ([cartão de Bocas Malditas](https://claude.ai/artifact/1r5h6Lr2tVQ6LkcLvLAy3P)):
+**A prova de conceito validou** ([cartão de Turma do Funil](https://claude.ai/artifact/1r5h6Lr2tVQ6LkcLvLAy3P)):
 
 - A régua de tempos acima dos números mostra o ritmo sem mudar a forma como o grupo lê as notas.
 - Casas de 1ª e 2ª vez substituem os parênteses.
@@ -70,7 +70,7 @@ Layout: mesma largura por tempo; compassos por linha = 4 em 2/4, 3 em 3/4, 2 em 
 
 | Fase | Entrega | Pronto quando |
 | --- | --- | --- |
-| 0 – Fundação | Modelo, tabelas, `toFingering`, validação, (de)serialização | Bocas Malditas existe como JSON e passa nos testes ✅ |
+| 0 – Fundação | Modelo, tabelas, `toFingering`, validação, (de)serialização | Turma do Funil existe como JSON e passa nos testes ✅ |
 | 1 – MVP | Editor em grade, vozes, player, cartão PDF, compartilhar | Um integrante monta uma música nova e imprime o cartão |
 | 2 – Importação | MusicXML e MIDI → vozes com posições automáticas | Partitura do MuseScore vira tablatura revisável em < 5 min |
 | 3 – Educação | Partitura sincronizada, lições, quizzes | Quem só lê tablatura identifica figuras rítmicas básicas |
@@ -117,7 +117,7 @@ PWA estático, monorepo pnpm + Turborepo. `packages/core` (TS puro) no centro; e
 ## Perguntas em aberto
 
 - [x] Medida do cartão de lira: 70,7 × 100 mm (A4 em escala). Falta testar impresso no ensaio.
-- [ ] Bocas Malditas: a referência é o cartão HONK SP. O que significa "Ent: 3/4 - 5" no cabeçalho?
+- [ ] Turma do Funil: a referência é o cartão HONK SP. O que significa "Ent: 3/4 - 5" no cabeçalho?
 - [ ] Ritmo da HONK conferido só com o áudio da v1: confirmar no ensaio a intro e o fim do A.
 - [ ] Transposição do trompete com gravação do grupo.
 - [ ] Quantas vozes por arranjo.
