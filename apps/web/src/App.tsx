@@ -1,5 +1,5 @@
 import { A4, LYRE_CARD, renderCardSvg, renderSheetSvg } from '@pbtab/card';
-import { layoutCard, lineCount, validateBars, type Arrangement } from '@pbtab/core';
+import { layoutCard, lineCount, splitBySections, validateBars, type Arrangement } from '@pbtab/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Player } from './audio';
 import { downloadArrangement, loadLibrary, readArrangementFile, saveLibrary } from './library';
@@ -85,6 +85,20 @@ export function App() {
     setVoiceId(next.voices[0]!.id);
     setPart('all');
     setLine(1);
+  };
+
+  /** Um PDF/MusicXML com várias músicas vira uma música por seção. */
+  const split = () => {
+    stop();
+    const parts = splitBySections(arr);
+    const next = [...library.filter((a) => a.id !== arr.id), ...parts];
+    setLibrary(next);
+    saveLibrary(next);
+    setReport(null);
+    setSongId(parts[0]!.id);
+    setVoiceId(parts[0]!.voices[0]!.id);
+    setPart('all');
+    setSize(renderCardSvg(layoutCard(parts[0]!, parts[0]!.voices[0]!.id), LYRE_CARD).fits ? 'lyre' : 'a4');
   };
 
   const onImport = async (file: File | undefined) => {
@@ -247,6 +261,12 @@ export function App() {
             {report.file}: {report.summary.bars} compassos, {report.summary.notes} notas.{' '}
             {report.summary.voices?.length ? `Vozes: ${report.summary.voices.join(', ')}.` : `${report.summary.instrument}${report.summary.writtenTransposition ? ' em Si♭ (convertido para a tabela do trompete)' : ''}.`} Seções: {report.summary.sections.join(', ')}.
           </p>
+          {report.arrangement.sections.length > 1 && (
+            <div className="row">
+              <button onClick={split}>Dividir em {report.arrangement.sections.length} músicas (uma por seção)</button>
+              <span className="hint">Use quando o arquivo traz várias músicas, como um medley.</span>
+            </div>
+          )}
           {report.issues.length === 0 ? (
             <p className="ok">Todos os compassos fecharam. Confira as notas com a partitura antes de imprimir.</p>
           ) : (
