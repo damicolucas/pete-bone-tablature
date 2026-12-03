@@ -91,7 +91,7 @@ describe('cadernos sem ritmo', () => {
   });
 
   it('nota segurada no fim da linha não encavala com a linha seguinte', () => {
-    const lines = [[...f('1 2 1'), { fingering: { position: 3, embouchure: 2 }, holdBeats: 2 }], f('1 2')];
+    const lines = [[...f('1 2 1'), { fingering: { position: 3, embouchure: 2 }, holdBeats: 2 } as DraftNote], f('1 2')];
     const { arrangement } = draftArrangement({ ...turmaBone, sections: [{ name: 'B', lines }] });
     expect(validateBars(arrangement).filter((i) => i.code === 'overlap')).toEqual([]);
     expect(arrangement.sections[0]!.bars).toHaveLength(3);
