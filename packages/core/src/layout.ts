@@ -1,5 +1,6 @@
 import { toFingering } from './fingering';
-import { cellsFor, type Cell } from './instruments';
+import { cellsFor, TRANSPOSE, type Cell } from './instruments';
+import { pitchClassName } from './pitch';
 import { meterLabel, pulses, resolveBars, type ResolvedBar } from './meter';
 import type { Arrangement, Bar, Fingering, Instrument, NoteEvent, Ticks, Voice } from './types';
 
@@ -19,7 +20,7 @@ export type LineItem =
    * `slot` = espaço da casa da nota (até a próxima nota ou o fim do compasso, no máximo uma colcheia).
    * O desenho centraliza o número na casa e o diminui quando a casa é estreita (semicolcheias, quiálteras).
    */
-  | { kind: 'note'; x: Ticks; slot: Ticks; noteId: string; options: (Fingering | null)[] }
+  | { kind: 'note'; x: Ticks; slot: Ticks; noteId: string; options: (Fingering | null)[]; /** Nome da nota escrita de cada opção ("Sib"), para quem está aprendendo. */ names: string[] }
   | { kind: 'hold'; x0: Ticks; x1: Ticks; noteId: string }
   | { kind: 'bracket'; x0: Ticks; x1: Ticks; label: string };
 
@@ -276,11 +277,14 @@ function placeNotes(
   const list = notes ?? [];
   list.forEach((n, i) => {
     const main = fingerings.get(n.id)?.cell;
-    const options = [fing(main), ...(n.alternatives ?? []).map((p) => fing(altCell(p, instrument, main)))];
+    const cells = [main, ...(n.alternatives ?? []).map((p) => altCell(p, instrument, main))];
+    const options = cells.map(fing);
+    const pitches = [n.pitch, ...(n.alternatives ?? [])];
+    const names = pitches.map((p) => pitchClassName(p + TRANSPOSE[instrument]));
     const x = x0 + n.start;
     const next = list[i + 1]?.start ?? barLength;
     const slot = Math.max(1, Math.min(SUB, next - n.start, barLength - n.start));
-    items.push({ kind: 'note', x, slot, noteId: n.id, options });
+    items.push({ kind: 'note', x, slot, noteId: n.id, options, names });
     if (n.dur > SUB) {
       const end = x + n.dur;
       items.push({ kind: 'hold', x0: x, x1: Math.min(end, lineWidth), noteId: n.id });

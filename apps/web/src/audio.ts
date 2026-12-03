@@ -218,3 +218,23 @@ export class Player {
     this.raf = requestAnimationFrame(this.loop);
   };
 }
+
+let preview: { ctx: AudioContext; out: ReturnType<typeof createOutput> } | null = null;
+
+/** Toca algumas notas soltas (tabela de posições, figuras de ritmo, quiz). `midi: null` = pausa. */
+export function previewNotes(instrument: Instrument, notes: { midi: number | null; t: number; d: number }[], beats: { t: number; accent: boolean }[] = []) {
+  const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (preview) {
+    const { music, clicks } = preview.out;
+    for (const g of [music, clicks] as GainNode[]) g.gain.setTargetAtTime(0, preview.ctx.currentTime, 0.01);
+    const old = preview.out.nodes;
+    setTimeout(() => old.forEach((n) => n.disconnect()), 150);
+  }
+  const ctx = preview?.ctx ?? new Ctx({ latencyHint: 'interactive' });
+  void ctx.resume();
+  const out = createOutput(ctx, ctx.destination);
+  preview = { ctx, out };
+  const t0 = ctx.currentTime + 0.06;
+  for (const b of beats) tick(ctx, out.clicks, t0 + b.t, b.accent);
+  for (const n of notes) if (n.midi !== null) brassNote(ctx, out.music, instrument, n.midi, t0 + n.t, n.d * 0.95);
+}

@@ -44,4 +44,12 @@ describe('cartão de lira', () => {
     expect(r.pages).toBe(2);
     expect(r.svg.match(/<svg /g)).toHaveLength(2);
   });
+
+  it('modo aprender: nome da nota acima do número, só quando pedido', () => {
+    const plain = renderCardSvg(card).svg;
+    const named = renderCardSvg(card, undefined, { names: true }).svg;
+    expect(plain).not.toContain('>Sol<');
+    expect(named).toContain('>Sol<');
+    expect(named.match(/fill="#1f5fbf"/g)!.length).toBeGreaterThan(70);
+  });
 });

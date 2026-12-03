@@ -6,6 +6,7 @@ import type { Library } from '../store';
 import { Field } from '../ui';
 import { formOptions, usePlayer } from '../usePlayer';
 import { EditorView } from './EditorView';
+import { StaffView } from './StaffView';
 
 type Tab = 'card' | 'sheet' | 'edit';
 type Size = 'lyre' | 'a4';
@@ -16,7 +17,7 @@ export interface SongViewProps {
   lib: Library;
   report: (ImportResult & { file: string }) | null;
   onOpen: (id: string) => void;
-  onPrint: (songIds: string[], voiceName: string, size: Size) => void;
+  onPrint: (songIds: string[], voiceName: string, size: Size, names?: boolean) => void;
   onShare: (song: Arrangement) => void;
 }
 
@@ -31,6 +32,8 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   const [part, setPart] = useState('all');
   const [copies, setCopies] = useState(4);
   const [added, setAdded] = useState<string | null>(null);
+  const [names, setNames] = useState(() => pref('pbtab.names'));
+  const [showStaff, setShowStaff] = useState(() => pref('pbtab.staff'));
   const cardRef = useRef<HTMLDivElement>(null);
   const { playing, play, stop } = usePlayer(cardRef);
 
@@ -40,11 +43,11 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
   }, [song.id, song.voices, stop]);
 
   const layout = useMemo(() => layoutCard(song, voice.id), [song, voice.id]);
-  const lyre = useMemo(() => renderCardSvg(layout, LYRE_CARD), [layout]);
+  const lyre = useMemo(() => renderCardSvg(layout, LYRE_CARD, { names }), [layout, names]);
   const [size, setSize] = useState<Size>(() => (lyre.fits ? 'lyre' : 'a4'));
   useEffect(() => setSize(renderCardSvg(layoutCard(song, song.voices[0]!.id), LYRE_CARD).fits ? 'lyre' : 'a4'), [song.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const card = size === 'lyre' ? lyre : renderCardSvg(layout, A4);
-  const sheet = useMemo(() => (tab === 'sheet' ? (size === 'a4' ? { svg: card.svg } : renderSheetSvg(Array(copies).fill(layout))) : null), [tab, copies, layout, size, card.svg]);
+  const card = size === 'lyre' ? lyre : renderCardSvg(layout, A4, { names });
+  const sheet = useMemo(() => (tab === 'sheet' ? (size === 'a4' ? { svg: card.svg } : renderSheetSvg(Array(copies).fill(layout), LYRE_CARD, { names })) : null), [tab, copies, layout, size, card.svg, names]);
   const issues = useMemo(() => validateBars(song), [song]);
   const lines = lineCount(voice);
   const parts = useMemo(() => formOptions(song), [song]);
@@ -147,16 +150,35 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
             <button className={size === 'a4' ? 'on' : ''} onClick={() => setSize('a4')}>
               A4 inteiro
             </button>
-            <button onClick={() => onPrint([song.id], voice.name, size)}>Imprimir</button>
+            <button onClick={() => onPrint([song.id], voice.name, size, names)}>Imprimir</button>
+          </div>
+          <div className="row learn" role="group" aria-label="Aprender">
+            <label className="check">
+              <input id="names" type="checkbox" checked={names} onChange={(e) => (setNames(e.target.checked), savePref('pbtab.names', e.target.checked))} />
+              Nomes das notas
+            </label>
+            <label className="check">
+              <input id="show-staff" type="checkbox" checked={showStaff} onChange={(e) => (setShowStaff(e.target.checked), savePref('pbtab.staff', e.target.checked))} />
+              Partitura junto
+            </label>
           </div>
           {size === 'lyre' && !lyre.fits && <p className="warn">Não cabe legível no cartão de lira (números com menos de 2,6 mm). Use A4 inteiro ou divida em partes.</p>}
 
           {tab === 'card' ? (
-            <section className="stage">
-              <div className="card" ref={cardRef} dangerouslySetInnerHTML={{ __html: card.svg }} />
+            <section className="stage" ref={cardRef}>
+              <div className="card" dangerouslySetInnerHTML={{ __html: card.svg }} />
               <p className="meta">
                 {size === 'a4' ? 'A4 inteiro' : `Cartão de lira ${LYRE_CARD.widthMm.toFixed(1).replace('.', ',')} × 10 cm`} · números com {card.noteMm.toFixed(1).replace('.', ',')} mm
               </p>
+              {showStaff && (
+                <>
+                  <h2 className="staff-title">
+                    Partitura · {voice.name} {voice.instrument === 'trombone' ? '(clave de fá, som real)' : '(clave de sol, escrita em Si♭)'}
+                  </h2>
+                  <StaffView song={song} voiceId={voice.id} />
+                  {lines > 1 && <p className="hint">A partitura mostra a 1ª linha das notas a/b.</p>}
+                </>
+              )}
             </section>
           ) : (
             <section className="stage">
@@ -246,4 +268,19 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onPrint, on
       )}
     </div>
   );
+}
+
+function pref(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
+  }
+}
+function savePref(key: string, on: boolean) {
+  try {
+    localStorage.setItem(key, on ? '1' : '0');
+  } catch {
+    /* sem armazenamento */
+  }
 }

@@ -33,8 +33,13 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * A altura de linha é calculada para o conteúdo caber; `fits` avisa se o
  * número ficou pequeno demais para ler no instrumento.
  */
-export function renderCardSvg(card: CardLayout, size: CardSize = LYRE_CARD): RenderResult {
-  const { body, noteMm } = renderCardBody(card, size);
+/** Opções de desenho. `names`: nome da nota acima de cada número (modo aprender). */
+export interface RenderOptions {
+  names?: boolean;
+}
+
+export function renderCardSvg(card: CardLayout, size: CardSize = LYRE_CARD, opts: RenderOptions = {}): RenderResult {
+  const { body, noteMm } = renderCardBody(card, size, opts);
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(size.widthMm)}mm" height="${size.heightMm}mm" ` +
     `viewBox="0 0 ${r2(size.widthMm)} ${size.heightMm}">${body}</svg>`;
@@ -42,7 +47,7 @@ export function renderCardSvg(card: CardLayout, size: CardSize = LYRE_CARD): Ren
 }
 
 /** Folha A4 com até 4 cartões de lira (2 × 2) e marcas de corte. */
-export function renderSheetSvg(cards: CardLayout[], size: CardSize = LYRE_CARD): { svg: string; pages: number; smallest: number } {
+export function renderSheetSvg(cards: CardLayout[], size: CardSize = LYRE_CARD, opts: RenderOptions = {}): { svg: string; pages: number; smallest: number } {
   const cols = Math.max(1, Math.floor((A4.widthMm - 10) / size.widthMm));
   const rows = Math.max(1, Math.floor((A4.heightMm - 10) / size.heightMm));
   const per = cols * rows;
@@ -55,7 +60,7 @@ export function renderSheetSvg(cards: CardLayout[], size: CardSize = LYRE_CARD):
     cards.slice(p, p + per).forEach((card, i) => {
       const x = gx + (i % cols) * (size.widthMm + gx);
       const y = gy + Math.floor(i / cols) * (size.heightMm + gy);
-      const { body, noteMm } = renderCardBody(card, size);
+      const { body, noteMm } = renderCardBody(card, size, opts);
       smallest = Math.min(smallest, noteMm);
       out += `<g transform="translate(${r2(x)} ${r2(y)})">${body}</g>${cropMarks(x, y, size)}`;
     });
@@ -89,9 +94,10 @@ interface Frame {
   lineH: number;
   secH: number;
   note: number;
+  names: boolean;
 }
 
-function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteMm: number } {
+function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): { body: string; noteMm: number } {
   const pad = size.widthMm * 0.04;
   const w = size.widthMm - 2 * pad;
   const metaH = size.heightMm * 0.03;
@@ -107,7 +113,7 @@ function renderCardBody(card: CardLayout, size: CardSize): { body: string; noteM
   const lineH = Math.min(size.heightMm * 0.11, avail / (nLines + 0.45 * nSecs + 0.3 * nCues));
   // o número não pode ser mais largo que a casa de uma colcheia na linha mais apertada
   const eighthMm = Math.min(...card.blocks.filter((b): b is CardLine => b.kind === 'line').map((l) => (240 * w) / l.width), Infinity);
-  const f: Frame = { pad, w, lineH, secH: lineH * 0.45, note: Math.min(lineH * 0.5, eighthMm * 1.6) };
+  const f: Frame = { pad, w, lineH, secH: lineH * 0.45, note: Math.min(lineH * 0.5, eighthMm * 1.6), names: !!opts.names };
 
   let out = `<rect x="0" y="0" width="${r2(size.widthMm)}" height="${size.heightMm}" fill="#fff" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
@@ -223,7 +229,9 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
           const slotW = it.slot * sx;
           const need = (it.options.length + (it.options.length - 1) * 0.56) * (it.options.length > 1 ? ALT_SCALE : 1) * glyphW;
           const k = Math.max(0.65, Math.min(1, (slotW * 1.15) / need));
-          out += `<g data-note="${esc(it.noteId)}">` + noteGlyphs(X(it.x), X(it.x) + slotW / 2, numY, it.options, f.note * k) + '</g>';
+          const label = f.names ? (new Set(it.names).size === 1 ? it.names[0]! : it.names.join('/')) : '';
+          const nameSvg = label ? text(X(it.x) + slotW / 2, y + L * 0.41, label, Math.min(L * 0.13, (slotW * 1.5) / Math.max(2, label.length * 0.55)), { anchor: 'middle', family: UI, weight: 600, fill: '#1f5fbf' }) : '';
+          out += `<g data-note="${esc(it.noteId)}">` + nameSvg + noteGlyphs(X(it.x), X(it.x) + slotW / 2, numY, it.options, f.note * k) + '</g>';
         }
         break;
     }

@@ -44,6 +44,13 @@ describe('layoutCard – Turma do Funil', () => {
     expect(digits(lines[2]!).join(' ')).toBe('2e1 4 1 2 4 2 4e3 1 1 1 2 4');
   });
 
+  it('traz o nome da nota escrita de cada número (para quem está aprendendo)', () => {
+    const names = of(lines[2]!, 'note').map((n) => n.names.join('/'));
+    // 2e1 = Lá, 4 = Ré, 1 = Fá, 2 = Mi, 4e3 = Sol (tabela do trombone)
+    expect(names.join(' ')).toBe('La Re Fa Mi Re Mi Sol Fa Fa Fa Mi Re');
+    expect(of(lines[0]!, 'note').map((n) => n.names.join('/'))).toEqual(['Mi', 'Mi', 'Mi', 'Fa', 'Fa']);
+  });
+
   it('a intro é uma linha só, como na HONK: 2-2 … 2-1 … 1-2', () => {
     expect([...digits(lines[0]!), ...digits(lines[1]!)]).toEqual(['2', '2', '2', '1', '1', '2']);
   });

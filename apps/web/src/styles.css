@@ -219,3 +219,39 @@ input:not([type]), input[type='text'], input[type='search'], input[type='number'
 .help ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 code { font: 500 0.92em/1.2 ui-monospace, Menlo, monospace; background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 4px; border-radius: 4px; overflow-wrap: anywhere; }
 .row > button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* aprender: partitura junto da tablatura */
+.learn { gap: 6px 18px; }
+.staff-title { margin: 8px 0 0; font: 700 18px/1.2 'Barlow Condensed', sans-serif; justify-self: start; }
+.staff { width: 100%; box-sizing: border-box; overflow: hidden; background: #fff; border-radius: 6px; padding: 6px 2px; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.08); }
+.staff svg { display: block; }
+.staff [data-note].on path, .staff [data-note].on text { fill: var(--hl); stroke: var(--hl); }
+
+/* aprender */
+.learn-view { display: grid; gap: 14px; }
+.read-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.read-list li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; }
+.read-list .sample { display: inline-flex; align-items: center; gap: 4px; font-size: 20px; }
+.hold-line { display: inline-block; width: 40px; height: 2.5px; background: var(--ink); margin-left: 2px; }
+.ruler { display: inline-flex; gap: 12px; align-items: center; }
+.ruler i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); }
+.ruler i.big { width: 9px; height: 9px; background: var(--ink); }
+.pos-table { display: grid; grid-template-columns: auto repeat(5, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.pt-head { font: 600 12px/1 'Barlow', sans-serif; color: var(--muted); text-align: center; }
+.pt-cell { display: grid; justify-items: center; gap: 2px; padding: 4px 0; min-height: 52px; font-size: 18px; }
+.pt-cell small { font-size: 12px; color: var(--accent); font-weight: 700; }
+.pt-cell.alt { border-style: dashed; opacity: 0.8; }
+.pt-cell.on { border-color: var(--hl); background: color-mix(in srgb, var(--hl) 14%, var(--surface)); }
+.fig-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fig-list li { display: grid; grid-template-columns: 44px minmax(110px, 1fr) minmax(0, 240px); gap: 10px; align-items: center; }
+.fig-name { display: grid; gap: 1px; }
+.mini-tab { width: 100%; height: auto; background: #fff; border-radius: 4px; }
+.quiz-q { margin: 0; font-size: 20px; flex: 1 1 auto; }
+.quiz-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.quiz-choices button { min-height: 64px; font-size: 28px; }
+.quiz-choices button.right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 16%, var(--surface)); }
+.quiz-choices button.wrong { border-color: var(--err); background: color-mix(in srgb, var(--err) 14%, var(--surface)); }
+@media (max-width: 480px) {
+  .fig-list li { grid-template-columns: 44px 1fr; }
+  .fig-list .mini-tab { grid-column: 1 / -1; }
+}

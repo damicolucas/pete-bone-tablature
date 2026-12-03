@@ -2,12 +2,13 @@ import type { Arrangement, ImportResult } from '@pbtab/core';
 import { useEffect, useState } from 'react';
 import { copyText, readSharedFromHash, shareLink } from './share';
 import { useLibrary } from './store';
+import { LearnView } from './views/LearnView';
 import { LibraryView } from './views/LibraryView';
 import { PrintView, type PrintJob } from './views/PrintView';
 import { SetlistsView } from './views/SetlistsView';
 import { SongView } from './views/SongView';
 
-type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean } | { view: 'setlists' } | { view: 'print'; job: PrintJob; back: Route };
+type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean } | { view: 'setlists' } | { view: 'learn' } | { view: 'print'; job: PrintJob; back: Route };
 
 export function App() {
   const lib = useLibrary();
@@ -55,6 +56,9 @@ export function App() {
           <button className={route.view === 'setlists' ? 'on' : ''} onClick={() => setRoute({ view: 'setlists' })}>
             Repertórios
           </button>
+          <button className={route.view === 'learn' ? 'on' : ''} onClick={() => setRoute({ view: 'learn' })}>
+            Aprender
+          </button>
         </nav>
       </header>
       {toast && (
@@ -85,11 +89,12 @@ export function App() {
             report={report}
             onOpen={open}
             onShare={share}
-            onPrint={(ids, voiceName, size) => print({ songs: ids.map((id) => lib.songs.find((s) => s.id === id)!).filter(Boolean), voiceName, size })}
+            onPrint={(ids, voiceName, size, names) => print({ songs: ids.map((id) => lib.songs.find((s) => s.id === id)!).filter(Boolean), voiceName, size, names })}
           />
         </>
       )}
       {route.view === 'song' && !song && <p className="hint">Música não encontrada.</p>}
+      {route.view === 'learn' && <LearnView />}
       {route.view === 'setlists' && <SetlistsView lib={lib} onOpen={open} onPrint={print} />}
     </div>
   );

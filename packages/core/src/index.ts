@@ -10,4 +10,6 @@ export * from './layout';
 export * from './lines';
 export * from './import';
 export * from './split';
+export * from './staff';
+export * from './learn';
 export * from './edit';

@@ -15,6 +15,11 @@ export function parseNote(name: string): Pitch {
   return (Number(oct) + 1) * 12 + semis;
 }
 
+/** Só o nome, sem oitava ("Sib"), como se fala na fanfarra. */
+export function pitchClassName(p: Pitch): string {
+  return NAMES[((p % 12) + 12) % 12]!;
+}
+
 /** MIDI → nome em português, sempre com bemóis (como nas tabelas do método). */
 export function noteName(p: Pitch): string {
   return `${NAMES[((p % 12) + 12) % 12]}${Math.floor(p / 12) - 1}`;

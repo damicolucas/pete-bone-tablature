@@ -10,6 +10,8 @@ export interface PrintJob {
   /** Numerar os cartões (repertório). */
   numbered?: boolean;
   title?: string;
+  /** Nome da nota acima de cada número. */
+  names?: boolean;
 }
 
 /** Folhas prontas para imprimir: 4 cartões de lira por A4 (com marcas de corte) ou A4 inteiro. */
@@ -20,8 +22,8 @@ export function PrintView({ job, onClose }: { job: PrintJob; onClose: () => void
       const l = layoutCard(s, v.id);
       return job.numbered ? { ...l, title: `${i + 1}. ${l.title}` } : l;
     });
-    if (job.size === 'a4') return layouts.map((l) => renderCardSvg(l, A4).svg);
-    return renderSheetSvg(layouts, LYRE_CARD).svg.split('\n');
+    if (job.size === 'a4') return layouts.map((l) => renderCardSvg(l, A4, { names: job.names }).svg);
+    return renderSheetSvg(layouts, LYRE_CARD, { names: job.names }).svg.split('\n');
   }, [job]);
   return (
     <div className="print-view">
