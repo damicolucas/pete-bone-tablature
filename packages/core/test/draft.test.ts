@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adoptWithCadernoFingerings, alignPitches, bestShift, copyRhythm, applyRhythm, notesInOrder, rhythmFromSource, toFingering, type Arrangement, type Voice, draftArrangement, expandNotes, mergeDraftVoices, noteName, parseFormText, quantizeTaps, sameSectionName, validateBars, type DraftNote, type DraftSheet } from '../src';
+import { adoptWithCadernoFingerings, alignPitches, bestShift, copyRhythm, applyRhythm, notesInOrder, rhythmFromSource, toFingering, type Arrangement, type Voice, draftArrangement, expandNotes, mergeDraftVoices, noteName, parseFormText, quantizeTaps, sameSectionName, sectionNotes, validateBars, type DraftNote, type DraftSheet } from '../src';
 import { loadTurma } from './helpers';
 
 const f = (s: string): DraftNote[] =>
@@ -49,6 +49,61 @@ describe('cadernos sem ritmo', () => {
       form: ['BB-A', 'BB-B', 'BB-A', 'BB-B', 'P:BB»BL', 'BL-A', 'BL-A', 'BL-B', 'BL-A’', 'EC-A', 'EC-B'],
       unknown: ['P»EC'],
     });
+  });
+
+  it('forma: "Intro" para a seção "I", nome entre parênteses, prefixo com letras e letra solta', () => {
+    expect(parseFormText('|| Intro | E | A ||', ['I', 'E', 'A']).form).toEqual(['I', 'E', 'A']);
+    expect(parseFormText('|| Int (baixo 4x) | A A | B ||', ['Baixo', 'A', 'B'])).toEqual({ form: ['Baixo', 'Baixo', 'Baixo', 'Baixo', 'A', 'A', 'B'], unknown: [] });
+    const prim = ['Intr. / Harm.A', 'Harm.B', 'Mel. A', 'Mel. B'];
+    expect(parseFormText('|| Int.x2 | A | B | Harm. AAeBB ||', prim)).toEqual({
+      form: ['Intr. / Harm.A', 'Intr. / Harm.A', 'Mel. A', 'Mel. B', 'Intr. / Harm.A', 'Intr. / Harm.A', 'Harm.B', 'Harm.B'],
+      unknown: [],
+    });
+  });
+
+  it('"2x" no rótulo e casas: cada vez na forma toca seguida; a forma que já repete não dobra', () => {
+    const cells = (ps: number[]) => [ps.map((p) => ({ fingering: { position: p as 1, embouchure: 3 as const } }))];
+    const { arrangement: a } = draftArrangement({
+      ...turmaBone,
+      formText: '|| A | B | CC | A ||',
+      sections: [
+        { name: 'A', lines: cells([1, 2]), times: 2 },
+        { name: 'B', lines: cells([3]), endings: [{ number: 1, lines: cells([4]) }, { number: 2, lines: cells([5, 6]) }] },
+        { name: 'C', lines: cells([1]), times: 2 },
+      ],
+    });
+    expect(a.form.map((id) => a.sections.find((s) => s.id === id)!.name)).toEqual(['A', 'A', 'B', 'B', 'C', 'C', 'A', 'A']);
+    const B = a.sections.find((s) => s.name === 'B')!;
+    expect(B.endings!.map((e) => e.number)).toEqual([1, 2]);
+    // tocando: corpo + 1ª casa, corpo + 2ª casa
+    const v = a.voices[0]!;
+    const played = expandNotes(a, v).filter((n) => n.bar.sectionId === B.id).map((n) => n.note.fingering!.position);
+    expect(played).toEqual([3, 4, 3, 5, 6]);
+    // marcar o ritmo: corpo, casa 1, casa 2 em fila; cada casa começa no seu compasso
+    expect(sectionNotes(B, v).map((n) => n.fingering!.position)).toEqual([3, 4, 5, 6]);
+    const r = applyRhythm(a, v.id, B.id, [
+      { start: 0, dur: 960 },
+      { start: 960, dur: 960 },
+      { start: 1920, dur: 480 },
+      { start: 2400, dur: 480 },
+    ]);
+    const rb = r.sections.find((s) => s.id === B.id)!;
+    const at = (bars: { id: string }[]) => r.voices[0]!.notes.filter((n) => bars.some((b) => b.id === n.bar)).map((n) => [bars.findIndex((b) => b.id === n.bar), n.start, n.dur]);
+    expect(at(rb.bars)).toEqual([[0, 0, 960]]);
+    expect(at(rb.endings![0]!.bars)).toEqual([[0, 0, 960]]);
+    expect(at(rb.endings![1]!.bars)).toEqual([
+      [0, 0, 480],
+      [0, 480, 480],
+    ]);
+    expect(r.rhythmPending?.some((p) => p.sectionId === B.id)).toBeFalsy();
+  });
+
+  it('juntar vozes: fica com a forma que entendeu mais seções', () => {
+    const cells = (ps: number[]) => [ps.map((p) => ({ fingering: { position: p as 1, embouchure: 3 as const } }))];
+    const bone = draftArrangement({ ...turmaBone, formText: '|| Int | A ||', sections: [{ name: 'A', lines: cells([1]) }] }).arrangement;
+    const pete = draftArrangement({ ...turmaBone, voiceName: 'Trompete', instrument: 'trompete', formText: '|| Int | A ||', sections: [{ name: 'Intr.', lines: cells([2]) }, { name: 'A', lines: cells([1]) }] }).arrangement;
+    const m = mergeDraftVoices(bone, pete);
+    expect(m.form.map((id) => m.sections.find((s) => s.id === id)!.name)).toEqual(['Intr.', 'A']);
   });
 
   it('vira arranjo: notas da tabela, uma colcheia cada, linha nova = compasso novo', () => {

@@ -67,4 +67,63 @@ describe('cadernos da fanfarra', () => {
     expect(noteName(a.voices[0]!.notes[0]!.pitch)).toBe('Mi3'); // 2 normal = Mi4 na tabela
     expect(r.issues[0]!.message).toContain('sem ritmo');
   });
+
+  it('"2x" ao lado do rótulo repete a seção; 1ª e 2ª casa (na margem ou em colchete na linha) viram casas', () => {
+    const glyphs: Glyph[] = [];
+    const put = (str: string, x: number, y: number, size: number, font: string, extra: Partial<Glyph> = {}) => {
+      for (const ch of str) {
+        if (ch !== ' ') glyphs.push({ ch, font, x, y, size, w: size * 0.45, ...extra });
+        x += size * 0.5;
+      }
+    };
+    put('(trBone)', 480, 126, 16, 'Aptly-Bold');
+    put('TESTE', 205, 132, 32, 'Aptly-Bold');
+    put('Forma: || A | B | C | D | E || Ent: 3/4', 58, 177, 16, 'Roboto-Regular');
+    // A com "2x" embaixo do rótulo
+    put('A', 521, 230, 21, 'Roboto-Regular');
+    put('11', 51, 240, 44, 'Aptly');
+    put('2x', 521, 255, 18, 'Roboto-Regular', { fill: '#5a5c61' });
+    // B: casas na margem ("1." e "2." sozinhos antes da linha)
+    put('B', 521, 300, 21, 'Roboto-Regular');
+    put('22', 51, 310, 44, 'Aptly');
+    put('1.', 30, 345, 13, 'Roboto-Regular');
+    put('33', 51, 360, 44, 'Aptly');
+    put('2.', 30, 395, 13, 'Roboto-Regular');
+    put('44', 51, 410, 44, 'Aptly');
+    // C: casas em colchete no meio da linha
+    put('C', 521, 450, 21, 'Roboto-Regular');
+    put('1.', 51 + 3 * 22, 470, 13, 'Roboto-Regular');
+    put('2.', 51 + 5 * 22, 470, 13, 'Roboto-Regular');
+    put('12 34 56', 51, 505, 44, 'Aptly');
+    // trecho sem rótulo (só o "2x") depois de um traço, e o rótulo seguinte repetido
+    put('2x', 521, 560, 18, 'Roboto-Regular', { fill: '#5a5c61' });
+    put('55', 51, 570, 44, 'Aptly');
+    put('D', 521, 620, 21, 'Roboto-Regular');
+    put('66', 51, 630, 44, 'Aptly');
+    const segments = [530, 600].map((y) => ({ x1: 50, x2: 545, y1: y, y2: y, width: 1 }));
+    const r = readCaderno([{ width: 595, height: 842, glyphs, segments, shapes: [] }]);
+    const secs = r.sheet.sections;
+    const pos = (ls: { fingering: { position: number } }[][]) => ls.map((l) => l.map((n) => n.fingering.position).join('')).join('|');
+    // o bloco sem rótulo vira "D" e o "D" repetido depois dele vira "E", como pede a forma
+    expect(secs.map((x) => [x.name, x.times ?? 1])).toEqual([
+      ['A', 2],
+      ['B', 1],
+      ['C', 1],
+      ['D', 2],
+      ['E', 1],
+    ]);
+    expect(pos(secs[1]!.lines)).toBe('22');
+    expect(secs[1]!.endings!.map((e) => [e.number, pos(e.lines)])).toEqual([
+      [1, '33'],
+      [2, '44'],
+    ]);
+    expect(pos(secs[2]!.lines)).toBe('12');
+    expect(secs[2]!.endings!.map((e) => [e.number, pos(e.lines)])).toEqual([
+      [1, '34'],
+      [2, '56'],
+    ]);
+    // a forma toca A duas vezes e o B/C com as casas (duas vezes)
+    const a = cadernoToImport([{ width: 595, height: 842, glyphs, segments, shapes: [] }]).arrangement;
+    expect(a.form.map((id) => a.sections.find((x) => x.id === id)!.name)).toEqual(['A', 'A', 'B', 'B', 'C', 'C', 'D', 'D', 'E']);
+  });
 });

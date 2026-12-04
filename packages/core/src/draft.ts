@@ -2,7 +2,7 @@ import { cellAt } from './instruments';
 import { slugify, type ImportIssue } from './import';
 import { notesInOrder } from './fingering';
 import { resolveBars, ticksPerBar } from './meter';
-import type { Arrangement, Bar, Fingering, Instrument, Meter, NoteEvent, Pitch, Section, Ticks, Voice } from './types';
+import type { Arrangement, Bar, Ending, Fingering, Instrument, Meter, NoteEvent, Pitch, Section, Ticks, Voice } from './types';
 
 /**
  * Cadernos antigos da fanfarra: só os números (posição + prateleira), sem ritmo.
@@ -24,6 +24,10 @@ export interface DraftSection {
   /** Uma lista por linha do papel. */
   lines: DraftNote[][];
   cue?: string;
+  /** "2x" ao lado do rótulo: a seção toca seguida essa quantidade de vezes cada vez que aparece na forma. */
+  times?: number;
+  /** 1ª e 2ª casa: o corpo toca duas vezes, a 1ª vez termina na casa 1 e a 2ª na casa 2. */
+  endings?: { number: 1 | 2; lines: DraftNote[][] }[];
 }
 
 export interface DraftSheet {
@@ -73,12 +77,25 @@ export function sameSectionName(a: string, b: string): boolean {
 export function parseFormText(text: string, names: string[]): { form: string[]; unknown: string[] } {
   const form: string[] = [];
   const unknown: string[] = [];
+  const whole_ = norm(text);
   const find = (t: string) => {
     const hit = names.find((n) => sameSectionName(n, t));
-    if (hit || norm(t).length !== 1) return hit;
+    if (hit) return hit;
+    const x = norm(t);
+    // "Intro" quando a seção se chama só "I"
+    if (/^int/.test(x)) {
+      const i = names.find((n) => norm(n) === 'i');
+      if (i) return i;
+    }
+    if (x.length !== 1) return undefined;
     // "S" e "V" no lugar de "Solo" e "Verso", quando não há seção com essa letra só
-    const starts = names.filter((n) => norm(n).length > 1 && norm(n).startsWith(norm(t)));
-    return starts.length === 1 ? starts[0] : undefined;
+    const starts = names.filter((n) => norm(n).length > 1 && norm(n).startsWith(x));
+    if (starts.length === 1) return starts[0];
+    // "A" quando há "Mel. A" e "Harm.A": fica com a que a forma não chama pelo outro nome ("Harm.")
+    const parts = names.flatMap((n) => n.split(/\s+\/\s+/).map((p) => ({ n, p: norm(p) })));
+    const ends = parts.filter(({ p }) => p.length > 1 && p.endsWith(x) && !whole_.includes(p.slice(0, -1)));
+    const uniq = [...new Set(ends.map((e) => e.n))];
+    return uniq.length === 1 ? uniq[0] : undefined;
   };
   // medley: "BB: || A | B || P»BL || A ||" — o grupo vale para as seções seguintes ("BL-A")
   let group = '';
@@ -114,9 +131,24 @@ export function parseFormText(text: string, names: string[]): { form: string[]; 
     const m = /^(.*?)\s*[.\s]?x\s*(\d+)$/i.exec(raw);
     const times = m ? Number(m[2]) : 1;
     const t = (m ? m[1]! : raw).replace(/\.$/, '').trim();
+    // "Harm. AAeBB" / "Harm. AeB": prefixo comum + letras ("e" = e)
+    const pre = /^([A-Za-zÀ-ú]+)\.?\s+([A-Z](?:e?[A-Z])*)$/.exec(t);
+    if (pre) {
+      const got = [...pre[2]!.replace(/e/g, '')].map((l) => find(`${pre[1]}.${l}`));
+      if (got.every(Boolean)) {
+        for (let i = 0; i < times; i++) form.push(...(got as string[]));
+        continue;
+      }
+    }
     const hit = inGroup(t) ?? find(t);
     if (hit) {
       for (let i = 0; i < times; i++) form.push(hit);
+      continue;
+    }
+    // "Int (baixo 4x)": o nome entre parênteses é a seção, com as vezes
+    const paren = /\(\s*(.+?)\s*(?:(\d+)\s*x|x\s*(\d+))?\s*\)/i.exec(raw);
+    if (paren && find(paren[1]!)) {
+      for (let i = 0; i < Number(paren[2] ?? paren[3] ?? 1); i++) form.push(find(paren[1]!)!);
       continue;
     }
     // "A A" ou "S V": várias seções separadas por espaço
@@ -145,10 +177,12 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
   const voice: Voice = { id: slugify(sheet.voiceName), name: sheet.voiceName, instrument: sheet.instrument, notes: [] };
   const barLen = ticksPerBar(DRAFT_METER);
   const sections: Section[] = [];
+  const repeatOf = new Map<string, number>();
   for (const ds of sheet.sections) {
     const sid = uniqueSectionId(ds.name, sections);
     const bars: Bar[] = [];
-    for (const line of octaveLines(ds.lines, sheet.instrument, issues, ds.name)) {
+    const build = (lines: DraftNote[][], bars: Bar[]) => {
+    for (const line of lines) {
       let t = 0;
       const first = bars.length;
       for (const dn of line) {
@@ -177,9 +211,18 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
       while (bars.length < first + Math.ceil(t / barLen)) bars.push({ id: id('b') });
       if (!line.length || bars.length === first) bars.push({ id: id('b') });
     }
+    };
+    build(octaveLines(ds.lines, sheet.instrument, issues, ds.name), bars);
     if (!bars.length) bars.push({ id: id('b') });
+    const endings: Ending[] = (ds.endings ?? []).map((e) => {
+      const eb: Bar[] = [];
+      build(e.lines, eb);
+      if (!eb.length) eb.push({ id: id('b') });
+      return { number: e.number, bars: eb };
+    });
+    const allBars = [...bars, ...endings.flatMap((e) => e.bars)];
     // regra das linhas a/b: num trecho com a/b, toda nota traz todas as linhas ("2/2" quando iguais)
-    const mine = voice.notes.filter((n) => bars.some((b) => b.id === n.bar));
+    const mine = voice.notes.filter((n) => allBars.some((b) => b.id === n.bar));
     const lines = Math.max(0, ...mine.map((n) => n.alternatives?.length ?? 0));
     if (lines)
       for (const n of mine) {
@@ -188,7 +231,8 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
         n.alternatives = Array.from({ length: lines }, (_, k) => alts[k] ?? alts.at(-1) ?? n.pitch);
         n.altFingerings = Array.from({ length: lines }, (_, k) => fs[k] ?? fs.at(-1) ?? n.fingering ?? null);
       }
-    sections.push({ id: sid, name: ds.name, bars, ...(ds.cue ? { cue: ds.cue } : {}) });
+    sections.push({ id: sid, name: ds.name, bars, ...(endings.length ? { endings } : {}), ...(ds.cue ? { cue: ds.cue } : {}) });
+    if (ds.times && ds.times > 1) repeatOf.set(sid, ds.times);
   }
   const names = sections.map((s) => s.name);
   let form = sections.map((s) => s.id);
@@ -197,6 +241,8 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
     if (f.unknown.length) issues.push({ message: `Forma: não reconheci ${f.unknown.map((u) => `“${u}”`).join(', ')}.` });
     if (f.form.length) form = f.form.map((n) => sections.find((s) => s.name === n)!.id);
   }
+  // "2x" e casas: cada vez que a seção aparece na forma, toca seguida (as casas escolhem o final)
+  form = expandRepeats(form, sections, repeatOf);
   const arrangement: Arrangement = {
     schemaVersion: 1,
     id: slugify(sheet.title),
@@ -214,6 +260,24 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
     voices: [voice],
   };
   return { arrangement, issues };
+}
+
+/**
+ * Cada item da forma vira N seguidos quando a seção tem "2x" (ou casas, que valem 2x).
+ * Se a forma do cartão já escreve a repetição ("CC"), não dobra de novo: fica a maior das duas.
+ */
+export function expandRepeats(form: string[], sections: Section[], times: Map<string, number>): string[] {
+  const n = (id: string) => times.get(id) ?? (sections.find((s) => s.id === id)?.endings?.length ? 2 : 1);
+  const out: string[] = [];
+  for (let i = 0; i < form.length; ) {
+    let run = 1;
+    while (form[i + run] === form[i]) run++;
+    const want = n(form[i]!);
+    // "A A" na forma de uma seção "4x": é o mesmo bloco, toca 4 vezes (não 8)
+    for (let k = 0; k < Math.max(run, want); k++) out.push(form[i]!);
+    i += run;
+  }
+  return out;
 }
 
 function uniqueSectionId(name: string, existing: Section[]): string {
@@ -234,6 +298,7 @@ export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrange
   for (let i = 2; out.voices.some((x) => x.id === vid); i++) vid = `${v.id}-${i}`;
   v.id = vid;
   const barMap = new Map<string, string>();
+  const secMap = new Map<string, string>();
   const used = new Set<string>();
   for (const os of other.sections) {
     // cada seção do arranjo recebe uma só do outro caderno (duas "A" num medley são seções diferentes)
@@ -249,12 +314,25 @@ export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrange
       while (target!.bars.length <= i + skip) target!.bars.push({ id: id('b') });
       barMap.set(b.id, target!.bars[i + skip]!.id);
     });
+    for (const e of os.endings ?? []) {
+      target.endings ??= [];
+      let te = target.endings.find((x) => x.number === e.number);
+      if (!te) target.endings.push((te = { number: e.number, bars: [] }));
+      e.bars.forEach((b, i) => {
+        while (te!.bars.length <= i) te!.bars.push({ id: id('b') });
+        barMap.set(b.id, te!.bars[i]!.id);
+      });
+    }
+    secMap.set(os.id, target.id);
     if (!used.has(target.id)) used.add(target.id);
     if (!target.cue && os.cue) target.cue = os.cue;
     out.rhythmPending = [...(out.rhythmPending ?? []), ...(other.rhythmPending ?? []).filter((p) => p.sectionId === os.id).map(() => ({ voiceId: vid, sectionId: target!.id }))];
   }
   v.notes = v.notes.map((n) => ({ ...n, bar: barMap.get(n.bar) ?? n.bar }));
   out.voices.push(v);
+  // a forma do outro caderno entendeu mais seções (ex.: a "Int" que só o trompete tem): fica com ela
+  const theirs = other.form.map((x) => secMap.get(x)).filter((x): x is string => !!x);
+  if (theirs.length > out.form.length) out.form = theirs;
   for (const k of ['arranger', 'entry'] as const) if (!out[k] && other[k]) out[k] = other[k];
   if (out.rhythmPending && !out.rhythmPending.length) delete out.rhythmPending;
   return out;
@@ -299,9 +377,17 @@ export function quantizeTaps(taps: Tap[], o: TapOptions): { start: Ticks; dur: T
   });
 }
 
+/** Notas de uma seção na ordem do papel: corpo, depois 1ª e 2ª casa (é a ordem da marcação do ritmo). */
+export function sectionNotes(section: Section, voice: Voice): NoteEvent[] {
+  return [section.bars, ...(section.endings ?? []).map((e) => e.bars)].flatMap((bars) => {
+    const order = new Map(bars.map((b, i) => [b.id, i]));
+    return voice.notes.filter((n) => order.has(n.bar)).sort((a, b) => order.get(a.bar)! - order.get(b.bar)! || a.start - b.start);
+  });
+}
+
 /**
- * Põe o ritmo marcado nas notas de uma seção de uma voz, na ordem em que estão.
- * A seção ganha compassos se precisar (nunca perde, para não apagar outras vozes);
+ * Põe o ritmo marcado nas notas de uma seção de uma voz, na ordem em que estão (corpo, casa 1, casa 2).
+ * A seção ganha compassos se precisar (e perde os que sobraram vazios no fim);
  * com `pickup`, o 1º compasso vira anacruse desse tamanho.
  */
 export function applyRhythm(
@@ -315,8 +401,13 @@ export function applyRhythm(
   const section = out.sections.find((s) => s.id === sectionId);
   const voice = out.voices.find((v) => v.id === voiceId);
   if (!section || !voice) return arr;
-  const order = new Map(section.bars.map((b, i) => [b.id, i]));
-  const mine = voice.notes.filter((n) => order.has(n.bar)).sort((a, b) => order.get(a.bar)! - order.get(b.bar)! || a.start - b.start);
+  // corpo e casas, na ordem do papel (a marcação segue: corpo, casa 1, casa 2)
+  const parts = [section.bars, ...(section.endings ?? []).map((e) => e.bars)];
+  const inPart = parts.map((bars) => {
+    const order = new Map(bars.map((b, i) => [b.id, i]));
+    return voice.notes.filter((n) => order.has(n.bar)).sort((a, b) => order.get(a.bar)! - order.get(b.bar)! || a.start - b.start);
+  });
+  const mine = inPart.flat();
   const meter = o.meter ?? arr.meter;
   const barLen = ticksPerBar(meter);
   const pickup = o.pickup && o.pickup < barLen ? o.pickup : 0;
@@ -334,23 +425,37 @@ export function applyRhythm(
     const rel = t - pickup;
     return { index: (pickup ? 1 : 0) + Math.floor(rel / barLen), start: rel % barLen };
   };
-  const placed: NoteEvent[] = [];
+  const placed: NoteEvent[][] = parts.map(() => []);
   let end = 0;
-  mine.forEach((n, i) => {
-    // notas que ainda não foram marcadas seguem em fila depois da última marcada
-    const tm = timings[i] ?? { start: end, dur: n.dur };
-    end = tm.start + tm.dur;
-    const p = place(tm.start);
-    while (section.bars.length <= p.index) section.bars.push({ id: id('b') });
-    placed.push({ ...n, bar: section.bars[p.index]!.id, start: p.start, dur: tm.dur });
+  let i = 0;
+  inPart.forEach((notes, k) => {
+    const bars = parts[k]!;
+    // casa: começa no compasso em que cai a 1ª nota dela
+    let origin: Ticks | null = null;
+    for (const n of notes) {
+      // notas que ainda não foram marcadas seguem em fila depois da última marcada
+      const tm = timings[i++] ?? { start: end, dur: n.dur };
+      end = tm.start + tm.dur;
+      let p: { index: number; start: Ticks };
+      if (k === 0) p = place(tm.start);
+      else {
+        origin ??= pickup + Math.floor(Math.max(0, tm.start - pickup) / barLen) * barLen;
+        const rel = Math.max(0, tm.start - origin);
+        p = { index: Math.floor(rel / barLen), start: rel % barLen };
+      }
+      while (bars.length <= p.index) bars.push({ id: id('b') });
+      placed[k]!.push({ ...n, bar: bars[p.index]!.id, start: p.start, dur: tm.dur });
+    }
   });
   const ids = new Set(mine.map((n) => n.id));
-  voice.notes = [...voice.notes.filter((n) => !ids.has(n.id)), ...placed];
+  voice.notes = [...voice.notes.filter((n) => !ids.has(n.id)), ...placed.flat()];
   // compassos que sobraram vazios no fim (o rascunho tinha mais compassos que o ritmo pede)
   if (timings.length >= mine.length) {
     const used = new Set(out.voices.flatMap((v) => v.notes.map((n) => n.bar)));
-    const lastNote = placed.reduce((m, n) => Math.max(m, section.bars.findIndex((b) => b.id === n.bar) + Math.ceil((n.start + n.dur) / barLen) - 1), 0);
-    while (section.bars.length > Math.max(1, lastNote + 1) && !used.has(section.bars.at(-1)!.id)) section.bars.pop();
+    parts.forEach((bars, k) => {
+      const lastNote = placed[k]!.reduce((m, n) => Math.max(m, bars.findIndex((b) => b.id === n.bar) + Math.ceil((n.start + n.dur) / barLen) - 1), 0);
+      while (bars.length > Math.max(1, lastNote + 1) && !used.has(bars.at(-1)!.id)) bars.pop();
+    });
   }
   if (timings.length >= mine.length) out.rhythmPending = (out.rhythmPending ?? []).filter((p) => !(p.voiceId === voiceId && p.sectionId === sectionId));
   if (out.rhythmPending && !out.rhythmPending.length) delete out.rhythmPending;
@@ -448,7 +553,8 @@ export function rhythmFromSource(
   let out = draft;
   const report: { name: string; matched: number; total: number; applied: boolean }[] = [];
   for (const section of draft.sections) {
-    const ids = new Set(section.bars.map((b) => b.id));
+    // corpo e casas, na ordem do papel (a fonte, escrita por extenso, segue a mesma ordem)
+    const ids = new Set([...section.bars, ...(section.endings ?? []).flatMap((e) => e.bars)].map((b) => b.id));
     const idx = mine.map((n, i) => (ids.has(n.bar) ? i : -1)).filter((i) => i >= 0);
     if (!idx.length) continue;
     // a seção também pode estar em outro lugar da fonte (repetida, fora de ordem): fica com o melhor
@@ -668,9 +774,10 @@ export function copyRhythm(arr: Arrangement, fromVoiceId: string, toVoiceId: str
   let out = arr;
   for (const section of arr.sections) {
     if (!pending(toVoiceId, section.id) || pending(fromVoiceId, section.id)) continue;
+    // corpo e casas em fila, como no papel
     const offset = new Map<string, Ticks>();
     let acc = 0;
-    for (const b of section.bars) {
+    for (const b of [...section.bars, ...(section.endings ?? []).flatMap((e) => e.bars)]) {
       offset.set(b.id, acc);
       acc += bars.get(b.id)?.length ?? 0;
     }

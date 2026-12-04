@@ -1,4 +1,4 @@
-import { applyRhythm, cellAt, meterLabel, quantizeTaps, resolveBars, type Arrangement, type Meter, type Tap, type Voice } from '@pbtab/core';
+import { applyRhythm, cellAt, meterLabel, quantizeTaps, resolveBars, sectionNotes, type Arrangement, type Meter, type Tap, type Voice } from '@pbtab/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { previewNotes } from '../audio';
 import { Digit, Field, METERS, parseMeter } from '../ui';
@@ -23,10 +23,8 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
   const section = song.sections.find((s) => s.id === sectionId) ?? song.sections[0]!;
   const resolved = useMemo(() => resolveBars(song), [song]);
   const firstBar = resolved.get(section.bars[0]!.id);
-  const notes = useMemo(() => {
-    const order = new Map(section.bars.map((b, i) => [b.id, i]));
-    return voice.notes.filter((n) => order.has(n.bar)).sort((a, b) => order.get(a.bar)! - order.get(b.bar)! || a.start - b.start);
-  }, [section, voice.notes]);
+  // corpo e casas, na ordem do papel
+  const notes = useMemo(() => sectionNotes(section, voice), [section, voice]);
 
   const [bpm, setBpm] = useState(() => Math.round(firstBar?.tempoBpm ?? song.tempoBpm));
   const [meter, setMeter] = useState<Meter>(() => firstBar?.meter ?? song.meter);
@@ -126,6 +124,7 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
       <p className="hint">
         Escolha o trecho, abra a gravação e aperte <b>espaço</b> (ou o botão grande) a cada nota, <b>segurando</b> enquanto ela dura. O app encaixa no andamento e na grade. Tudo dá para desfazer (Ctrl+Z).
       </p>
+      {section.endings?.length ? <p className="hint">{section.name} tem 1ª e 2ª casa: marque o trecho, depois a 1ª casa e depois a 2ª, em seguida, como estão escritas.</p> : null}
       {pendingHere.length > 0 && <p className="warn">Ritmo provisório nesta voz: {pendingHere.map((id) => song.sections.find((s) => s.id === id)?.name).join(', ')}.</p>}
       <div className="row">
         <Field label="Trecho" grow>

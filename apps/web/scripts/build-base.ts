@@ -1,4 +1,4 @@
-// Uso: npx tsx scripts/build-base.ts <pasta dos cadernos> <saída> — converte a base de cadernos da fanfarra (um .pbtab.json por música + relatório).
+// Uso: npx tsx scripts/build-base.ts <pasta dos cadernos> <saída> <lista.json> [transcricoes.json] — converte a base de cadernos da fanfarra (um .pbtab.json por música + relatório).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -7,7 +7,8 @@ import { cadernoToImport, extractPage } from '@pbtab/pdf-import';
 import { importMuseScore } from '@pbtab/musicxml';
 import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
 
-const [, , ROOT, OUT, TRANSCRIPTIONS] = process.argv as [string, string, string, string, string | undefined];
+const [, , ROOT, OUT, SPEC_FILE, TRANSCRIPTIONS] = process.argv as [string, string, string, string, string, string | undefined];
+if (!SPEC_FILE) throw new Error('Uso: build-base.ts <pasta dos cadernos> <saída> <lista.json> [transcricoes.json]');
 // ritmos passados à mão de partituras que só existem como imagem (arquivo fora do repositório):
 // { "<título>": { meter: "4/4", bpm: 100, sections: [["A", "E4/4. D4/8 ~/8 r/2 | ..."]], apply?: ["A"] } }
 // apply: só essas seções do caderno recebem o ritmo (as outras não estão na partitura)
@@ -58,28 +59,8 @@ function fromTranscription(title: string, t: Transcription): Arrangement {
 // rhythm: de onde vem o ritmo dessas notas (partitura do MuseScore ou a Turma já marcada)
 // mscz sem files: a partitura inteira vira a música (não há caderno em PDF)
 type Spec = { folder: string; title?: string; files?: string[]; mscz?: string; rhythm?: 'turma' | { mscz: string; folder?: string; section?: string } };
-const SONGS: Spec[] = [
-  { folder: 'Abre Alas', files: ['AbreAlas.pdf'], rhythm: { folder: 'Marchley', mscz: 'Marchley.mscz', section: 'Abre Alas' } },
-  { folder: 'Adocica', title: 'Adocica', files: ['Adocica - trBone.pdf', 'Adocica - trPete.pdf'] },
-  { folder: 'Anunciação', files: ['Anunciacao_V1b-trBone.pdf', 'Anunciacao_V1b-trPete.pdf'] },
-  { folder: 'Bandeira Branca', files: ['BandeiraBranca.pdf'], rhythm: { folder: 'Marchley', mscz: 'Marchley.mscz', section: 'Bandeira Branca' } },
-  { folder: 'Celly Campelo Medley', files: ['CellyCampelo-trBone.pdf', 'CellyCampelo-trPete.pdf'] },
-  { folder: 'Chorando se Foi', files: ['Chorando se Foi - trBone.pdf', 'Chorando se Foi - trPete.pdf'] },
-  { folder: 'Colírio - Como Vovó já Dizia', title: 'Colírio - Como Vovó Já Dizia', files: ['Colirio V1b - trBone.pdf', 'Colirio V1b - trPete.pdf'] },
-  { folder: 'De Ladinho', files: ['de Ladinho - trBone.pdf', 'de Ladinho - trPete.pdf'] },
-  { folder: 'Emorio', title: 'Êmorio', files: ['Emorio_Luiz_V1D_trBone.pdf', 'Emorio_Luiz_V1D_trPete.pdf'], rhythm: { mscz: 'Emorio arranjo Luiz V1.mscz' } },
-  { folder: 'Mamãe Oxum', files: ['MamaeOxum-trBone.pdf', 'MamaeOxum-trPete.pdf'] },
-  { folder: 'Marchley', title: 'Marchley', mscz: 'Marchley.mscz' },
-  { folder: 'Minha Jangada', files: ['Minha Jangada - V1b - trBone.pdf', 'Minha Jangada - V1b - trPete.pdf'] },
-  { folder: 'Oração', files: ['Oração - trBone.pdf', 'Oração - trPete.pdf'] },
-  { folder: 'Primavera nos Dentes', files: ['Primavera nos Dentes V2 - trBone.pdf', 'Primavera nos Dentes V2 - trPete.pdf'] },
-  { folder: 'Sossego', files: ['Sossego - trBone.pdf', 'Sossego - trPete.pdf'] },
-  { folder: 'Tequila', files: ['Tequila - trBone.pdf', 'Tequila - trPete.pdf'] },
-  { folder: 'Trem das Onze', title: 'Trem das Onze', files: ['Trem das Onze - V2c trBone.pdf', 'Trem das Onze - V2c trPete.pdf'], rhythm: { mscz: 'Muse - Trem das 11 05.11.mscz' } },
-  { folder: 'Turma do Funil', files: ['Turma do Funil - trBone.pdf', 'Turma do Funil - trPete.pdf'], rhythm: 'turma' },
-  { folder: 'Verdinha', files: ['Verdinha - trBone.pdf', 'Verdinha - trPete.pdf'] },
-  { folder: 'Zazueira', files: ['Zazueira V1 - trBone.pdf', 'Zazueira V1 - trPete.pdf'] },
-];
+// a lista das músicas da fanfarra fica fora do repositório (arquivo JSON com os Specs)
+const SONGS: Spec[] = JSON.parse(readFileSync(SPEC_FILE, 'utf8'));
 
 mkdirSync(OUT, { recursive: true });
 const report: string[] = [];
@@ -88,7 +69,7 @@ for (const spec of SONGS) {
   let arr: Arrangement | null = null;
   const tr = transcriptions[spec.title ?? spec.folder];
   let source: Arrangement | null = tr ? fromTranscription(spec.title ?? spec.folder, tr) : spec.rhythm === 'turma' ? parseArrangement(turma) : spec.rhythm ? importMuseScore(new Uint8Array(readFileSync(join(ROOT, spec.rhythm.folder ?? spec.folder, spec.rhythm.mscz)))).arrangement : null;
-  // só uma parte da partitura (ex.: o Abre Alas dentro do Marchley)
+  // só uma parte da partitura (ex.: uma música dentro de um medley)
   if (source && spec.rhythm && spec.rhythm !== 'turma' && spec.rhythm.section) {
     const name = spec.rhythm.section;
     const sec = source.sections.find((x) => x.name === name);

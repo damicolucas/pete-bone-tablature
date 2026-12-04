@@ -104,8 +104,10 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
 
   // corpo: rótulos de seção, frases da letra, observações
   const body = textRows.filter((r) => r.y > headerEnd && r.y < page.height * 0.93);
-  type Label = { y: number; name: string };
+  type Label = { y: number; name: string; times?: number };
   const labels: Label[] = [];
+  const repeats: { y: number; times: number }[] = [];
+  const endingMarks: { y: number; x: number; number: 1 | 2; inline?: boolean }[] = [];
   const cues: { y: number; text: string }[] = [];
   const remarks: string[] = [];
   let endingsSeen = false;
@@ -119,8 +121,16 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
       continue;
     }
     // "x2" / "2x" ao lado do rótulo: repetição da seção (a forma já diz), não é rótulo
+    // "1." e "2." (casas): sozinhos na linha, ou os dois juntos sobre a mesma linha de notas
+    if (/^([12][ªº]?\.\s*)+$/.test(t)) {
+      endingsSeen = true;
+      r.glyphs.forEach((g, k) => {
+        if (/[12]/.test(g.ch) && r.glyphs[k + 1] && /[.ªº]/.test(r.glyphs[k + 1]!.ch)) endingMarks.push({ y: r.y, x: g.x, number: Number(g.ch) as 1 | 2 });
+      });
+      continue;
+    }
     if (/^(x\s*\d+|\d+\s*x)$/i.test(t) || /^\d[ªº]?\.?$/.test(t)) {
-      if (/^\d[ªº]?\.$/.test(t)) endingsSeen = true;
+      if (/x/i.test(t)) repeats.push({ y: r.y, times: Number(/\d+/.exec(t)![0]) });
       continue;
     }
     // rótulo de seção: palavra curta ("A", "Intr.", "Solo", "FIM"), à esquerda ou à direita, às vezes com "2x"
@@ -128,7 +138,7 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     // "(Fim)" entre parênteses também é rótulo
     const m = LABEL.exec(t.replace(/^\((.{1,9})\)$/, '$1'));
     if (m && r.size >= 14 && !/^x\d*$/i.test(m[1]!)) {
-      labels.push({ y: r.y, name: m[1]! });
+      labels.push({ y: r.y, name: m[1]!, ...(m[3] ? { times: Number(/\d+/.exec(m[3])![0]) } : {}) });
       continue;
     }
     // "Intr. / Harm.A": a mesma linha serve para duas seções
@@ -146,7 +156,6 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     }
     if (t.length > 2) remarks.push(t);
   }
-  if (endingsSeen) issues.push({ message: 'O cartão tem 1ª e 2ª casa: ficaram em sequência, confira a forma.' });
 
   // linhas de nomes e de números
   const content = noteRowsAll.filter((r) => r.y > headerEnd && r.size > 18);
@@ -230,19 +239,48 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     if (m) labels.push({ y: r.y, name: m[1]! });
   }
   labels.sort((a, b) => a.y - b.y);
+  // "2x" logo abaixo do rótulo: a seção repete. "2x" sem rótulo perto: começa uma seção sem nome
+  const gap = Math.max(14, ...content.map((r) => r.size)) * 1.6;
+  // traço de lado a lado separa as seções no cartão
+  const rules = page.segments.filter((sg) => Math.abs(sg.y1 - sg.y2) < 0.6 && Math.abs(sg.x2 - sg.x1) > page.width * 0.5).map((sg) => sg.y1);
+  for (const rp of repeats) {
+    const lb = labels.filter((l) => l.y <= rp.y + 2 && rp.y - l.y < gap).at(-1);
+    if (lb) {
+      lb.times = rp.times;
+      continue;
+    }
+    const above = labels.filter((l) => l.y < rp.y).at(-1);
+    // dentro da mesma seção (ex.: chave "x2" ao lado de várias linhas): a seção repete.
+    // Um 2º "2x" na mesma seção, ou depois de um traço, é de um trecho que ficou sem rótulo.
+    if (above && !above.times && !rules.some((y) => y > above.y + 2 && y < rp.y)) above.times = rp.times;
+    else labels.push({ y: rp.y - gap * 0.4, name: '', times: rp.times });
+  }
+  labels.sort((a, b) => a.y - b.y);
 
   // seções: cada linha fica com o último rótulo acima dela
   const sectionOf = (y: number, size: number) => labels.filter((lb) => lb.y < y + size * 0.6).at(-1);
   const sections: DraftSection[] = [];
   let mismatches = 0;
+  // casa escrita no meio da linha (colchete sobre as notas): divide a linha pela posição
+  for (const e of endingMarks) {
+    const below = merged.filter((l) => l.y > e.y && l.y - e.y < l.size * 1.6).sort((a, b) => a.y - b.y)[0];
+    if (below?.notes.length && e.x > below.notes[0]!.x + 2) e.inline = true;
+  }
+  const owner = new Map<DraftSection, Label | undefined>();
   for (const l of merged) {
     const lb = sectionOf(l.y, l.size);
     const name = lb?.name ?? 'A';
     let sec = sections.at(-1);
-    if (!sec || sec.name !== name) {
-      sec = { name, lines: [] };
+    if (!sec || owner.get(sec) !== lb) {
+      sec = { name, lines: [], ...(lb?.times && lb.times > 1 ? { times: lb.times } : {}) };
+      owner.set(sec, lb);
       sections.push(sec);
     }
+    // 1ª / 2ª casa: o marcador mais recente acima da linha, dentro da seção
+    const endingLines = (n: 1 | 2) => ((sec!.endings ??= []).find((e) => e.number === n) ?? (sec!.endings.push({ number: n, lines: [] }), sec!.endings.at(-1)!)).lines;
+    const mark = endingMarks.filter((e) => !e.inline && e.y < l.y + l.size * 0.6 && e.y > (lb?.y ?? -Infinity)).at(-1);
+    const inline = endingMarks.filter((e) => e.inline && e.y < l.y && l.y - e.y < l.size * 1.6).sort((a, b) => a.x - b.x);
+    const target = mark ? endingLines(mark.number) : sec.lines;
     const draft: DraftNote[] = [];
     for (const n of l.notes) {
       if (n.slashBefore && draft.length) {
@@ -252,8 +290,19 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
       draft.push({ fingering: n.f, ...(n.hold ? { holdBeats: n.hold } : {}) });
     }
     if (l.names && instrument) mismatches += crossCheck(l.names, l.notes, instrument);
-    for (let k = 0; k < Math.max(1, l.repeat); k++) sec.lines.push(draft);
+    if (inline.length) {
+      // corpo | 1ª casa | 2ª casa, pela posição de cada nota
+      const xs = l.notes.filter((n) => !(n.slashBefore && draft.length)).map((n) => n.x);
+      const part = (i: number) => inline.filter((e) => xs[i]! >= e.x - 2).at(-1)?.number ?? 0;
+      const pieces: Record<number, DraftNote[]> = { 0: [], 1: [], 2: [] };
+      draft.forEach((d, i) => pieces[part(i)]!.push(d));
+      if (pieces[0]!.length) sec.lines.push(pieces[0]!);
+      for (const n of [1, 2] as const) if (pieces[n]!.length) endingLines(n).push(pieces[n]!);
+      continue;
+    }
+    for (let k = 0; k < Math.max(1, l.repeat); k++) target.push(draft);
   }
+  nameUnlabeled(sections, formText, issues);
   if (mismatches) issues.push({ message: `${mismatches} número(s) não batem com o nome da nota escrito em cima. Confira no cartão.` });
   for (const c of cues) {
     const lb = sectionOf(c.y, 0);
@@ -275,6 +324,28 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     ...(remarks.length ? { remarks } : {}),
   };
   return { sheet, issues, parallel, bothInstruments: nums, lettersOnly };
+}
+
+/**
+ * Bloco sem rótulo (só o "2x") entre seções com letra: ganha a letra seguinte, e as
+ * letras depois dele andam uma casa se a forma pede essa letra (ex.: A, B, ?, C com
+ * forma "A | B | C | D" → A, B, C, D, como no cartão de números).
+ */
+function nameUnlabeled(sections: DraftSection[], formText: string | undefined, issues: ImportIssue[]) {
+  if (!sections.some((s) => !s.name)) return;
+  const inForm = new Set((formText ?? '').split(/[|\s]+/).filter((t) => /^[A-Z]$/.test(t)));
+  const next = (c: string) => String.fromCharCode(c.charCodeAt(0) + 1);
+  let last = '';
+  for (const s of sections) {
+    if (!s.name) {
+      s.name = last ? next(last) : 'A';
+      issues.push({ message: `Um trecho sem rótulo virou “${s.name}”. Confira no cartão.` });
+    } else if (/^[A-Z]$/.test(s.name) && last && s.name <= last && inForm.has(next(last))) {
+      issues.push({ message: `O rótulo “${s.name}” veio depois de “${last}”: virou “${next(last)}”, como pede a forma.` });
+      s.name = next(last);
+    }
+    if (/^[A-Z]$/.test(s.name)) last = s.name;
+  }
 }
 
 /** Prateleira pelo jeito de escrever o número. */
