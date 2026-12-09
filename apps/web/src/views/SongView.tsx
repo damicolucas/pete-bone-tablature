@@ -250,10 +250,10 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
               </span>
             </div>
             <div className="pb-center">
-              <button id="play" className={`play-round${playing ? ' playing' : ''}`} onClick={playing ? stop : start} aria-label={playing ? 'Parar' : 'Tocar'}>
-                <Icon name={playing ? 'stop' : 'play'} size={22} />
+              <button id="play" className={`play-round${playing ? ' playing' : ''}`} onClick={playing ? stop : start} aria-label={playing ? 'Parar' : 'Tocar'} title={playing ? 'Parar' : 'Tocar'}>
+                <Icon name={playing ? 'stop' : 'play'} size={20} />
               </button>
-              <label className="select-pill small">
+              <label className="pb-select">
                 <span className="sr-only">Trecho</span>
                 <select id="part" value={part} onChange={(e) => setPart(e.target.value)}>
                   <option value="all">Música inteira</option>
@@ -269,26 +269,33 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
               <Icon name="sliders" />
             </button>
             <div className="pb-opts">
-              <label className="tempo">
-                <span>
-                  Andamento <b>{tempoPct}%</b>
-                </span>
-                <input id="tempo" type="range" min={50} max={100} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} />
-              </label>
-              <Switch id="metro" checked={metronome} onChange={(on) => (setMetronome(on), mix({ metronome: on }))} label="Metrônomo" icon="metronome" />
-              {song.voices.length > 1 && <Switch id="allv" checked={allVoices} onChange={(on) => (setAllVoices(on), mix({ allVoices: on }))} label="Todas as vozes" icon="voices" />}
+              <button id="metro" className={`pb-tog${metronome ? ' on' : ''}`} aria-pressed={metronome} title="Metrônomo" onClick={() => (setMetronome(!metronome), mix({ metronome: !metronome }))}>
+                <Icon name="metronome" />
+                <span className="pb-label">Metrônomo</span>
+              </button>
+              {song.voices.length > 1 && (
+                <button id="allv" className={`pb-tog${allVoices ? ' on' : ''}`} aria-pressed={allVoices} title="Todas as vozes" onClick={() => (setAllVoices(!allVoices), mix({ allVoices: !allVoices }))}>
+                  <Icon name="voices" />
+                  <span className="pb-label">Todas as vozes</span>
+                </button>
+              )}
               {lines > 1 && (
-                <label className="select-pill small">
+                <label className="pb-select" title="Qual linha do a/b tocar">
                   <span className="sr-only">Linha a/b</span>
                   <select id="line" value={line} onChange={(e) => setLine(Number(e.target.value))}>
                     {Array.from({ length: lines }, (_, i) => (
                       <option key={i} value={i + 1}>
-                        Linha {i + 1} do a/b
+                        Linha {i + 1}
                       </option>
                     ))}
                   </select>
                 </label>
               )}
+              <label className="pb-tempo" title="Andamento">
+                <span className="pb-label">Andamento</span>
+                <input id="tempo" type="range" min={50} max={100} step={5} value={tempoPct} onChange={(e) => setTempoPct(Number(e.target.value))} style={{ ['--fill' as string]: `${((tempoPct - 50) / 50) * 100}%` }} aria-label="Andamento" />
+                <output htmlFor="tempo">{tempoPct}%</output>
+              </label>
             </div>
           </section>
         </>
