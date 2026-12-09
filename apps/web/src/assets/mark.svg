@@ -1,40 +1,76 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 80 440 340">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Bonepetite: personagem original no estilo dos desenhos de mangueira dos anos 1930
+       (tinta preta, luvas brancas, olhos de "torta"), metade trompete, metade trombone -->
   <defs>
-    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffe08a"/>
-      <stop offset="0.5" stop-color="#e9b949"/>
-      <stop offset="1" stop-color="#b07c16"/>
-    </linearGradient>
-    <linearGradient id="horn" x1="1" y1="0" x2="0" y2="0">
-      <stop offset="0" stop-color="#e9b949"/>
-      <stop offset="1" stop-color="#f7d27a"/>
-    </linearGradient>
-    <radialGradient id="throat" cx="0.5" cy="0.3" r="0.75">
-      <stop offset="0" stop-color="#8a2016"/>
-      <stop offset="1" stop-color="#3a0905"/>
+    <radialGradient id="paper-mark" cx="0.5" cy="0.45" r="0.75">
+      <stop offset="0.6" stop-color="#f3e5c2"/>
+      <stop offset="1" stop-color="#dcc694"/>
     </radialGradient>
   </defs>
-  
-  <!-- vara: dois tubos, curva na frente (esquerda) -->
-  <path d="M418 350 H120 a24 24 0 0 0 0 48 H392" fill="none" stroke="url(#brass)" stroke-width="16" stroke-linecap="round"/>
-  <!-- tubo da campana com a volta da afinação atrás (direita) -->
-  <path d="M262 232 H412 a30 30 0 0 1 0 60 H378" fill="none" stroke="url(#brass)" stroke-width="16" stroke-linecap="round"/>
-  <!-- travessas que seguram as duas partes -->
-  <rect x="372" y="282" width="12" height="76" rx="6" fill="#c7962a"/>
-  <rect x="290" y="226" width="10" height="132" rx="5" fill="#c7962a"/>
-  <!-- bocal -->
-  <path d="M418 350 h28" stroke="#d9a83a" stroke-width="10" stroke-linecap="round"/>
-  <path d="M444 340 v20" stroke="#f2c862" stroke-width="10" stroke-linecap="round"/>
-  <!-- campana abrindo para a frente -->
-  <path d="M272 222 C232 222 212 170 162 112 L162 344 C212 286 232 242 272 242 Z" fill="url(#horn)"/>
-  <ellipse cx="160" cy="228" rx="80" ry="120" fill="#b8841c" stroke="#7d540c" stroke-width="5"/>
-  <ellipse cx="156" cy="228" rx="68" ry="106" fill="url(#brass)"/>
-  <!-- boca -->
-  <path d="M100 186 Q160 206 220 186 Q224 290 160 312 Q96 290 100 186 Z" fill="url(#throat)" stroke="#5e0d07" stroke-width="5" stroke-linejoin="round"/>
-  <path d="M106 190 Q160 208 214 190 L212 214 Q160 228 108 214 Z" fill="#fffaf0"/>
-  <path d="M133 199 v22 M160 203 v22 M187 199 v22" stroke="#d8cdb6" stroke-width="3"/>
-  <path d="M118 284 Q160 250 202 284 Q160 310 118 284 Z" fill="#ef6f6c"/>
-  <path d="M160 268 v20" stroke="#c4474a" stroke-width="3" stroke-linecap="round"/>
-  <!-- brilho -->
-  <path d="M118 138 Q132 120 152 116" fill="none" stroke="#fff3c4" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+  <rect width="512" height="512" rx="112" fill="url(#paper-mark)"/>
+  <g fill="none" stroke="#17120d" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <!-- sombra no chão -->
+    <ellipse cx="262" cy="468" rx="128" ry="14" fill="#c9b07a" stroke="none"/>
+
+    <!-- pernas de mangueira: os tubos da vara -->
+    <path d="M236 330 C232 380 196 400 176 446" stroke-width="30"/>
+    <path d="M236 330 C232 380 196 400 176 446" stroke="#e3a83b" stroke-width="16"/>
+    <path d="M284 330 C292 382 318 404 330 448" stroke-width="30"/>
+    <path d="M284 330 C292 382 318 404 330 448" stroke="#e3a83b" stroke-width="16"/>
+    <path d="M222 388 C250 398 282 398 306 388" stroke-width="16"/>
+    <path d="M222 388 C250 398 282 398 306 388" stroke="#e3a83b" stroke-width="5"/>
+    <!-- sapatões -->
+    <path d="M190 436 C150 432 120 446 124 466 C150 474 196 472 204 462 C208 450 202 440 190 436 Z" fill="#17120d"/>
+    <path d="M318 438 C352 430 392 442 392 464 C368 474 322 472 316 462 C312 452 312 442 318 438 Z" fill="#17120d"/>
+    <path d="M138 452 Q150 444 166 444" stroke="#f3e5c2" stroke-width="5"/>
+    <path d="M354 446 Q370 444 380 452" stroke="#f3e5c2" stroke-width="5"/>
+
+    <!-- braços de mangueira, pretos -->
+    <path d="M206 292 C150 294 104 278 100 246" stroke-width="14"/>
+    <path d="M314 292 C356 300 368 334 352 360" stroke-width="14"/>
+    <g transform="translate(-62 24)">
+    <!-- luva acenando: três dedos, polegar e o punho dobrado -->
+    <rect x="138" y="150" width="15" height="34" rx="7.5" fill="#fff" transform="rotate(-14 145 167)"/>
+    <rect x="155" y="142" width="15" height="38" rx="7.5" fill="#fff"/>
+    <rect x="172" y="148" width="15" height="34" rx="7.5" fill="#fff" transform="rotate(14 179 165)"/>
+    <path d="M188 186 C204 178 212 190 200 200" fill="#fff"/>
+    <ellipse cx="164" cy="194" rx="27" ry="22" fill="#fff"/>
+    <path d="M152 186 v12 M164 184 v14 M176 186 v12" stroke-width="3.5"/>
+    <ellipse cx="162" cy="220" rx="20" ry="9" fill="#fff"/>
+    </g>
+    <!-- luva na cintura -->
+    <path d="M338 354 C326 370 338 392 358 388 C378 386 384 366 372 354 C362 346 346 344 338 354 Z" fill="#fff"/>
+    <path d="M350 350 C346 342 356 336 362 342" fill="#fff"/>
+
+    <!-- volta do trompete e bocal -->
+    <path d="M206 300 H178 a20 20 0 0 0 0 40 H206" stroke-width="22"/>
+    <path d="M206 300 H178 a20 20 0 0 0 0 40 H206" stroke="#e3a83b" stroke-width="9"/>
+
+    <!-- tronco: os três pistos -->
+    <path d="M200 276 Q258 262 318 276 L322 334 Q260 350 198 334 Z" fill="#e3a83b"/>
+    <path d="M222 262 V346 M258 258 V350 M294 262 V346" stroke-width="20"/>
+    <path d="M222 262 V346 M258 258 V350 M294 262 V346" stroke="#f0c25e" stroke-width="7"/>
+    <ellipse cx="222" cy="256" rx="14" ry="7" fill="#fff"/>
+    <ellipse cx="258" cy="252" rx="14" ry="7" fill="#fff"/>
+    <ellipse cx="294" cy="256" rx="14" ry="7" fill="#fff"/>
+
+    <!-- cabeça: a campana de frente, com a borda -->
+    <path d="M232 250 L226 226 L290 226 L284 250 Z" fill="#c98a24"/>
+    <ellipse cx="258" cy="140" rx="116" ry="106" fill="#c98a24"/>
+    <ellipse cx="258" cy="136" rx="98" ry="88" fill="#e3a83b"/>
+    <!-- olhos de torta -->
+    <ellipse cx="224" cy="98" rx="22" ry="32" fill="#fff"/>
+    <ellipse cx="292" cy="98" rx="22" ry="32" fill="#fff"/>
+    <path d="M226 92 m-11 0 a11 18 0 1 0 22 0 a11 18 0 1 0 -22 0" fill="#17120d" stroke="none"/>
+    <path d="M294 92 m-11 0 a11 18 0 1 0 22 0 a11 18 0 1 0 -22 0" fill="#17120d" stroke="none"/>
+    <path d="M226 90 L240 70 L242 92 Z M294 90 L308 70 L310 92 Z" fill="#fff" stroke="none"/>
+    <!-- boca: o grande sorriso dentro da campana -->
+    <path d="M186 132 Q258 156 330 132 Q330 214 258 222 Q186 214 186 132 Z" fill="#17120d"/>
+    <path d="M196 140 Q258 160 320 140 L316 160 Q258 176 200 160 Z" fill="#fff" stroke-width="5"/>
+    <path d="M220 200 Q258 176 296 200 Q280 218 258 220 Q236 218 220 200 Z" fill="#d84a3a" stroke-width="5"/>
+    <!-- covinhas -->
+    <path d="M180 126 q-8 10 2 18 M336 126 q8 10 -2 18" stroke-width="5"/>
+    <!-- brilho da campana -->
+    <path d="M176 90 Q188 66 214 56" stroke="#fff4d6" stroke-width="8"/>
+  </g>
 </svg>
