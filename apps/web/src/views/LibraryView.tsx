@@ -107,7 +107,12 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
           </div>
         ))}
       </div>
-      {!songs.length && <p className="empty">Nenhuma música com “{q}”. Confira a grafia ou importe o caderno.</p>}
+      {!songs.length &&
+        (lib.songs.length ? (
+          <p className="empty">Nenhuma música com “{q}”. Confira a grafia ou importe o caderno.</p>
+        ) : (
+          <p className="empty">Nenhuma música neste aparelho ainda. Toque em Importar e escolha o arquivo da biblioteca da fanfarra (.pbtab.json), ou crie uma música nova.</p>
+        ))}
       <SourcesPanel lib={lib} />
       <p className="hint foot-note">
         Importa cadernos da fanfarra em PDF (trBone/trPete), partituras em PDF gerado por programa, MusicXML ou MuseScore (.mscz) e arquivos .pbtab.json. Caderno entra com ritmo provisório: marque depois em Editar. Foto ou PDF escaneado ainda não.

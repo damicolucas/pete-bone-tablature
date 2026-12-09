@@ -1,5 +1,4 @@
 import { mergeDraftVoices, parseArrangement, type Arrangement } from '@pbtab/core';
-import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
 import { useCallback, useEffect, useState } from 'react';
 import { idbAvailable, idbGet, idbSet } from './idb';
 import { parseLibraryJson, songHash } from './library';
@@ -17,8 +16,12 @@ const SETLISTS = 'pbtab.setlists.v1';
 const SOURCES = 'pbtab.sources.v1';
 const HASHES = 'pbtab.preload.hashes';
 
-/** Músicas que vêm com o app. */
-export const BUILTIN: Arrangement[] = [parseArrangement(turma)];
+/**
+ * Músicas que vêm com o app. Vazio: o app publicado não leva música de ninguém;
+ * as da fanfarra entram pelo arquivo da biblioteca (Importar ou Fontes de músicas).
+ * A Turma do Funil fica só como música de teste em packages/core/fixtures.
+ */
+export const BUILTIN: Arrangement[] = [];
 
 function read<T>(key: string, fallback: T): T {
   try {
