@@ -430,12 +430,12 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
     const notes = voice.notes.filter((n) => n.bar === bar.id);
     const isCur = cursor.barId === bar.id;
     return (
-      <div className={`ed-bar${isCur ? ' cur' : ''}${bar.pickup ? ' pickup' : ''}`} style={{ flexGrow: slots, ['--slots' as string]: slots }}>
+      <div className={`ed-bar${isCur ? ' cur' : ''}${bar.pickup ? ' pickup' : ''}`} style={{ flexGrow: slots, flexBasis: slots * 28, minWidth: slots * 22, maxWidth: slots * 46, ['--slots' as string]: slots }}>
         <span className="bar-no">
           {r.number || 'anac.'}
           {r.meterChanged ? ` · ${meterLabel(r.meter)}` : ''}
         </span>
-        <div className="slots">
+        <div className="slots" style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}>
           {Array.from({ length: slots }, (_, i) => {
             const t = i * sub;
             const beat = t % 480 === 0;

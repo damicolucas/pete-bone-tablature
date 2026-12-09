@@ -1,3 +1,4 @@
+import legacy from '@vitejs/plugin-legacy';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -39,7 +40,8 @@ const pwa = VitePWA({
 
 // `vite build --mode single` gera um único index.html (para abrir sem servidor, sem modo offline).
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), ...(mode === 'single' ? [viteSingleFile()] : [pwa])],
+  // legacy: um segundo pacote, sem módulos, para navegadores antigos (Android 4.4/5/6 e afins)
+  plugins: [react(), ...(mode === 'single' ? [viteSingleFile()] : [pwa, legacy({ targets: ['chrome >= 49', 'firefox >= 52', 'android >= 4.4', 'safari >= 11'] })])],
   base: './',
   build: { outDir: mode === 'single' ? 'dist-single' : 'dist' },
 }));
