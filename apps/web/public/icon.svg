@@ -1,9 +1,40 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#16191b"/>
-  <g font-family="'Barlow Condensed','Arial Narrow',sans-serif" font-weight="800" text-anchor="middle">
-    <text x="176" y="330" font-size="250" fill="#f8f9f6">4</text>
-    <text x="336" y="330" font-size="250" fill="none" stroke="#f8f9f6" stroke-width="10">2</text>
-  </g>
-  <rect x="116" y="356" width="120" height="16" rx="4" fill="#d9480f"/>
-  <g fill="#7aa7ee"><circle cx="128" cy="128" r="12"/><circle cx="208" cy="128" r="7"/><circle cx="288" cy="128" r="12"/><circle cx="368" cy="128" r="7"/></g>
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe08a"/>
+      <stop offset="0.5" stop-color="#e9b949"/>
+      <stop offset="1" stop-color="#b07c16"/>
+    </linearGradient>
+    <linearGradient id="horn" x1="1" y1="0" x2="0" y2="0">
+      <stop offset="0" stop-color="#e9b949"/>
+      <stop offset="1" stop-color="#f7d27a"/>
+    </linearGradient>
+    <radialGradient id="throat" cx="0.5" cy="0.3" r="0.75">
+      <stop offset="0" stop-color="#8a2016"/>
+      <stop offset="1" stop-color="#3a0905"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#151517"/>
+  <!-- vara: dois tubos, curva na frente (esquerda) -->
+  <path d="M418 350 H120 a24 24 0 0 0 0 48 H392" fill="none" stroke="url(#brass)" stroke-width="16" stroke-linecap="round"/>
+  <!-- tubo da campana com a volta da afinação atrás (direita) -->
+  <path d="M262 232 H412 a30 30 0 0 1 0 60 H378" fill="none" stroke="url(#brass)" stroke-width="16" stroke-linecap="round"/>
+  <!-- travessas que seguram as duas partes -->
+  <rect x="372" y="282" width="12" height="76" rx="6" fill="#c7962a"/>
+  <rect x="290" y="226" width="10" height="132" rx="5" fill="#c7962a"/>
+  <!-- bocal -->
+  <path d="M418 350 h28" stroke="#d9a83a" stroke-width="10" stroke-linecap="round"/>
+  <path d="M444 340 v20" stroke="#f2c862" stroke-width="10" stroke-linecap="round"/>
+  <!-- campana abrindo para a frente -->
+  <path d="M272 222 C232 222 212 170 162 112 L162 344 C212 286 232 242 272 242 Z" fill="url(#horn)"/>
+  <ellipse cx="160" cy="228" rx="80" ry="120" fill="#b8841c" stroke="#7d540c" stroke-width="5"/>
+  <ellipse cx="156" cy="228" rx="68" ry="106" fill="url(#brass)"/>
+  <!-- boca -->
+  <path d="M100 186 Q160 206 220 186 Q224 290 160 312 Q96 290 100 186 Z" fill="url(#throat)" stroke="#5e0d07" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M106 190 Q160 208 214 190 L212 214 Q160 228 108 214 Z" fill="#fffaf0"/>
+  <path d="M133 199 v22 M160 203 v22 M187 199 v22" stroke="#d8cdb6" stroke-width="3"/>
+  <path d="M118 284 Q160 250 202 284 Q160 310 118 284 Z" fill="#ef6f6c"/>
+  <path d="M160 268 v20" stroke="#c4474a" stroke-width="3" stroke-linecap="round"/>
+  <!-- brilho -->
+  <path d="M118 138 Q132 120 152 116" fill="none" stroke="#fff3c4" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
 </svg>

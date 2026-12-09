@@ -1,5 +1,5 @@
 /* ==================================================================
-   Tablatura Pete Bone — sistema visual
+   Bonepetite — sistema visual
    Palco escuro, papel branco no meio, latão como cor de ação.
    ================================================================== */
 :root {
@@ -43,10 +43,8 @@ body { margin: 0; background: var(--stage); color: var(--ink); font: 400 16px/1.
 .app.with-player .side { height: calc(100vh - 16px - var(--bar-h)); }
 .brand, .nav, .side-lists { background: var(--panel); border-radius: var(--r-panel); }
 .brand { display: flex; align-items: center; gap: 12px; padding: 18px 20px; border: 0; color: var(--ink); cursor: pointer; font: 800 26px/1 var(--display); letter-spacing: -0.01em; text-align: left; min-height: 0; }
-.brand-mark { display: inline-flex; align-items: baseline; gap: 1px; padding: 4px 7px 6px; border-radius: 6px; background: var(--brass); color: var(--brass-ink); font: 500 20px/1 var(--display); }
-.brand-mark { text-decoration: underline 2px; text-underline-offset: 3px; }
-.brand-mark i, .brand-mark b { font-style: normal; text-decoration: none; }
-.brand-mark b { font-weight: 800; }
+.brand-mark { display: block; width: 68px; height: 52px; flex: none; margin: -6px -4px -6px -6px; }
+.brand-mark svg { display: block; width: 100%; height: 100%; }
 .nav { display: grid; padding: 8px; gap: 2px; }
 .nav button { display: flex; align-items: center; gap: 16px; padding: 10px 12px; border: 0; border-radius: var(--r-ctl); background: none; color: var(--muted); font: 700 16px/1.2 var(--text); cursor: pointer; min-height: 44px; text-align: left; }
 .nav button:hover { color: var(--ink); }

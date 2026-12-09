@@ -1,4 +1,6 @@
-# Tablatura Pete Bone
+# Bonepetite
+
+Tablatura Pete Bone para fanfarra (trombone e trompete).
 
 App para criar, ouvir e imprimir tablaturas de fanfarra no método de posições do Pete Bone (trompete e trombone), com o ritmo visível numa régua de tempos acima dos números.
 

@@ -8,9 +8,9 @@ const pwa = VitePWA({
   injectRegister: 'auto',
   includeAssets: ['icon.svg', 'apple-touch-icon.png'],
   manifest: {
-    name: 'Tablatura Pete Bone',
-    short_name: 'Tablatura',
-    description: 'Criar, ouvir e imprimir tablaturas de fanfarra (trompete e trombone) no método de posições.',
+    name: 'Bonepetite',
+    short_name: 'Bonepetite',
+    description: 'Tablaturas de fanfarra no método Pete Bone: criar, ouvir, montar repertórios e imprimir (trombone e trompete).',
     lang: 'pt-BR',
     start_url: './',
     scope: './',

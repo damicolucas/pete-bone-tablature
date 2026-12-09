@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { copyText, readSharedFromHash, shareLink } from './share';
 import { useLibrary } from './store';
 import { Icon, type IconName } from './ui';
+import mark from './assets/mark.svg?raw';
 import { LearnView } from './views/LearnView';
 import { LibraryView } from './views/LibraryView';
 import { PrintView, type PrintJob } from './views/PrintView';
@@ -93,11 +94,8 @@ export function App() {
     <div className={`app${route.view === 'song' ? ' with-player' : ''}`}>
       <aside className="side" aria-label="Navegação">
         <button className="brand" onClick={() => setRoute({ view: 'library' })}>
-          <span className="brand-mark" aria-hidden="true">
-            1<i>2</i>
-            <b>3</b>
-          </span>
-          <span>Tablatura</span>
+          <span className="brand-mark" aria-hidden="true" dangerouslySetInnerHTML={{ __html: mark }} />
+          <span>Bonepetite</span>
         </button>
         <nav className="nav">
           {nav.map((n) => (
