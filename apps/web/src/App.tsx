@@ -2,13 +2,14 @@ import type { Arrangement, ImportResult } from '@pbtab/core';
 import { useEffect, useRef, useState } from 'react';
 import { copyText, readSharedFromHash, shareLink } from './share';
 import { useLibrary } from './store';
+import { Icon, type IconName } from './ui';
 import { LearnView } from './views/LearnView';
 import { LibraryView } from './views/LibraryView';
 import { PrintView, type PrintJob } from './views/PrintView';
 import { SetlistsView } from './views/SetlistsView';
 import { SongView } from './views/SongView';
 
-type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean } | { view: 'setlists' } | { view: 'learn' } | { view: 'print'; job: PrintJob; back: Route };
+type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean } | { view: 'setlists'; id?: string } | { view: 'learn' } | { view: 'print'; job: PrintJob; back: Route };
 
 export function App() {
   const lib = useLibrary();
@@ -81,62 +82,72 @@ export function App() {
 
   if (route.view === 'print') return <PrintView job={route.job} onClose={() => goBack(route.back)} />;
 
+  const nav: { key: 'library' | 'setlists' | 'learn'; label: string; icon: IconName }[] = [
+    { key: 'library', label: 'Músicas', icon: 'library' },
+    { key: 'setlists', label: 'Repertórios', icon: 'list' },
+    { key: 'learn', label: 'Aprender', icon: 'learn' },
+  ];
+  const current = route.view === 'song' ? 'library' : route.view;
+
   return (
-    <div className="app">
-      <header className="top">
+    <div className={`app${route.view === 'song' ? ' with-player' : ''}`}>
+      <aside className="side" aria-label="Navegação">
         <button className="brand" onClick={() => setRoute({ view: 'library' })}>
-          <strong>Tablatura Pete Bone</strong>
+          <span className="brand-mark" aria-hidden="true">
+            1<i>2</i>
+            <b>3</b>
+          </span>
+          <span>Tablatura</span>
         </button>
-        <nav className="tabs" aria-label="Seções do app">
-          <button className={route.view === 'library' || route.view === 'song' ? 'on' : ''} onClick={() => setRoute({ view: 'library' })}>
-            Músicas
-          </button>
-          <button className={route.view === 'setlists' ? 'on' : ''} onClick={() => setRoute({ view: 'setlists' })}>
-            Repertórios
-          </button>
-          <button className={route.view === 'learn' ? 'on' : ''} onClick={() => setRoute({ view: 'learn' })}>
-            Aprender
-          </button>
+        <nav className="nav">
+          {nav.map((n) => (
+            <button key={n.key} className={current === n.key ? 'on' : ''} aria-current={current === n.key ? 'page' : undefined} onClick={() => setRoute({ view: n.key })}>
+              <Icon name={n.icon} size={22} />
+              <span>{n.label}</span>
+            </button>
+          ))}
         </nav>
-      </header>
-      {toast && (
-        <p className="toast" role="status">
-          {toast}
-        </p>
-      )}
-      {route.view === 'library' && (
-        <LibraryView
-          lib={lib}
-          onOpen={(id, edit) => (setReport(null), open(id, edit))}
-          onImported={(r, a) => {
-            setReport(r);
-            open(a.id);
-          }}
-        />
-      )}
-      {route.view === 'song' && song && (
-        <>
-          <button className="link back" onClick={() => goBack({ view: 'library' })}>
-            ← Músicas
-          </button>
-          <SongView
-            key={song.id}
-            song={song}
-            startInEditor={route.edit}
+        {lib.setlists.length > 0 && (
+          <div className="side-lists">
+            <p className="side-title">Seus repertórios</p>
+            <ul>
+              {lib.setlists.map((l) => (
+                <li key={l.id}>
+                  <button className={route.view === 'setlists' && route.id === l.id ? 'on' : ''} onClick={() => setRoute({ view: 'setlists', id: l.id })}>
+                    <span>{l.name}</span>
+                    <small>{l.items.length} músicas</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </aside>
+      <main className="main">
+        {toast && (
+          <p className="toast" role="status">
+            {toast}
+          </p>
+        )}
+        {route.view === 'library' && (
+          <LibraryView
             lib={lib}
-            report={report}
-            onOpen={open}
-            onShare={share}
+            onOpen={(id, edit) => (setReport(null), open(id, edit))}
+            onImported={(r, a) => {
+              setReport(r);
+              open(a.id);
+            }}
           />
-        </>
-      )}
-      {route.view === 'song' && !song && <p className="hint">Música não encontrada.</p>}
-      {route.view === 'learn' && <LearnView />}
-      {route.view === 'setlists' && <SetlistsView lib={lib} onOpen={open} onPrint={print} />}
+        )}
+        {route.view === 'song' && song && <SongView key={song.id} song={song} startInEditor={route.edit} lib={lib} report={report} onOpen={open} onShare={share} onBack={() => goBack({ view: 'library' })} onToast={setToast} />}
+        {route.view === 'song' && !song && <p className="hint">Música não encontrada.</p>}
+        {route.view === 'learn' && <LearnView />}
+        {route.view === 'setlists' && <SetlistsView key={route.id ?? 'all'} lib={lib} initialId={route.id} onOpen={open} onPrint={print} onToast={setToast} />}
+      </main>
     </div>
   );
 }
 
 function routeKey(r: Route): string {
-  return r.view === 'song' ? `song:${r.id}:${r.edit ? 'e' : ''}` : r.view === 'print' ? `print:${r.job.title ?? r.job.songs.map((x) => x.id).join(',')}:${r.job.voiceName}:${r.job.perSheet ?? ''}:${r.job.size}` : r.view;
+  return r.view === 'song' ? `song:${r.id}:${r.edit ? 'e' : ''}` : r.view === 'setlists' ? `setlists:${r.id ?? ''}` : r.view === 'print' ? `print:${r.job.title ?? r.job.songs.map((x) => x.id).join(',')}:${r.job.voiceName}:${r.job.perSheet ?? ''}:${r.job.size}` : r.view;
 }

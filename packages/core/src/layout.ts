@@ -234,7 +234,7 @@ export function layoutCard(arr: Arrangement, voiceId: string, opts: CardOptions 
     version: arr.version,
     voiceName: voice.name,
     instrument: voice.instrument,
-    formLabel: `${arr.form.map((id) => names.get(id) ?? id).join(' | ')} ||`,
+    formLabel: formLabel(arr, names),
     ...(arr.entry ? { entry: arr.entry } : {}),
     blocks,
   };
@@ -327,4 +327,21 @@ function maxRun(form: string[], id: string): number {
     best = Math.max(best, run);
   }
   return Math.max(1, best);
+}
+
+/**
+ * "A | B | A | B | C ||": repetições seguidas viram uma só, porque o cabeçalho da seção
+ * já diz "x2". Quando aquela vez repete diferente do cabeçalho, o número vai junto ("A 1x").
+ */
+function formLabel(arr: Arrangement, names: Map<string, string>): string {
+  const out: string[] = [];
+  for (let i = 0; i < arr.form.length; ) {
+    const id = arr.form[i]!;
+    let run = 1;
+    while (arr.form[i + run] === id) run++;
+    const name = names.get(id) ?? id;
+    out.push(run === maxRun(arr.form, id) ? name : `${name} ${run}x`);
+    i += run;
+  }
+  return `${out.join(' | ')} ||`;
 }

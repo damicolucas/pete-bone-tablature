@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandForm, pulses, resolveBars, ticksPerBar, validateBars } from '../src';
+import { createArrangement, expandForm, mainMeter, pulses, resolveBars, ticksPerBar, validateBars } from '../src';
 import { tiny } from './helpers';
 
 describe('fórmula de compasso', () => {
@@ -41,5 +41,15 @@ describe('fórmula de compasso', () => {
     const arr = tiny();
     arr.voices[0]!.notes.push({ id: 'a', bar: 'a1', start: 960, dur: 1920, pitch: 60 }, { id: 'b', bar: 'a2', start: 0, dur: 480, pitch: 62 });
     expect(validateBars(arr).map((i) => [i.code, i.noteId])).toEqual([['overlap', 'b']]);
+  });
+});
+
+describe('fórmula da música para listas', () => {
+  it('vale a dos compassos, não a do ponto de partida do arranjo', () => {
+    const a = createArrangement({ title: 't', meter: { beats: 2, unit: 4 }, tempoBpm: 100, instrument: 'trombone', bars: 3 });
+    const s = a.sections[0]!;
+    s.bars[0]!.meter = { beats: 4, unit: 4 };
+    s.bars[0]!.tempoBpm = 132;
+    expect(mainMeter(a)).toEqual({ meter: { beats: 4, unit: 4 }, tempoBpm: 132 });
   });
 });

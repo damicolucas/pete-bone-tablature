@@ -1,8 +1,8 @@
-import { createArrangement, meterLabel, type Arrangement, type ImportResult, type Instrument } from '@pbtab/core';
+import { createArrangement, mainMeter, meterLabel, type Arrangement, type ImportResult, type Instrument } from '@pbtab/core';
 import { useState } from 'react';
 import { importAnyFile } from '../importer';
 import type { Library } from '../store';
-import { ConfirmButton, Field, METERS, parseMeter } from '../ui';
+import { Field, Icon, METERS, Menu, MenuItem, parseMeter } from '../ui';
 import { SourcesPanel } from './SourcesPanel';
 
 export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen: (id: string, edit?: boolean) => void; onImported: (r: (ImportResult & { file: string }) | null, a: Arrangement) => void }) {
@@ -40,50 +40,83 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
     if (last && files.length === 1) onImported(last.r, last.a);
   };
 
+  const [del, setDel] = useState<Arrangement | null>(null);
+
   return (
-    <div className="library">
-      <header className="row lib-head">
+    <div className="library page">
+      <header className="page-head">
         <h1>Músicas</h1>
-        <span className="hint">{lib.songs.length} na biblioteca deste aparelho</span>
+        <p className="page-sub">{lib.songs.length} músicas neste aparelho</p>
       </header>
-      <div className="row">
-        <button className="primary" onClick={() => setCreating((c) => !c)}>
-          + Nova música
+      <div className="toolbar">
+        <button className="btn btn-primary" onClick={() => setCreating((c) => !c)} aria-expanded={creating}>
+          <Icon name="note" />
+          Nova música
         </button>
-        <label className="file">
+        <label className="btn btn-secondary file">
           <input id="import" type="file" multiple accept=".pdf,application/pdf,.musicxml,.mxl,.xml,.mscz,.mscx,.json,application/json" disabled={busy} onChange={(e) => void onFiles(e.target.files)} />
-          {busy ? 'Lendo…' : 'Importar caderno, partitura ou .pbtab.json'}
+          <Icon name="upload" />
+          {busy ? 'Lendo…' : 'Importar'}
         </label>
-        <Field label="Buscar" grow>
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Título, fanfarra, artista" />
-        </Field>
+        <label className="search">
+          <Icon name="search" size={18} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por título ou artista" aria-label="Buscar música" />
+        </label>
       </div>
       {error && <p className="error pre">{error}</p>}
       {notice && <p className="ok pre">{notice}</p>}
-      <SourcesPanel lib={lib} />
-      {creating && <NewSong onCreate={(a) => (lib.upsert(a), setCreating(false), onOpen(a.id, true))} defaultEnsemble={lib.songs.find((s) => s.ensemble)?.ensemble} />}
-      <ul className="song-list">
-        {songs.map((s) => (
-          <li key={s.id}>
-            <button className="song-item" onClick={() => onOpen(s.id)}>
+      {creating && <NewSong onCreate={(a) => (lib.upsert(a), setCreating(false), onOpen(a.id, true))} onCancel={() => setCreating(false)} defaultEnsemble={lib.songs.find((s) => s.ensemble)?.ensemble} />}
+      <div className="tracks" role="table" aria-label="Músicas">
+        <div className="track track-head" role="row">
+          <span role="columnheader">#</span>
+          <span role="columnheader">Título</span>
+          <span role="columnheader" className="c-meter">Compasso</span>
+          <span role="columnheader" className="c-bpm">Andamento</span>
+          <span role="columnheader" className="c-voices">Vozes</span>
+          <span role="columnheader" aria-label="Ações" />
+        </div>
+        {songs.map((s, i) => (
+          <div className="track" role="row" key={s.id}>
+            <span className="c-num">{i + 1}</span>
+            <button className="track-main" onClick={() => onOpen(s.id)}>
               <strong>{s.title}</strong>
-              <span className="hint">
-                {[s.ensemble, meterLabel(s.meter), `${Math.round(s.tempoBpm)} bpm`, s.voices.map((v) => v.name).join(', ')].filter(Boolean).join(' · ')}
-              </span>
+              <span>{[s.artist, s.ensemble].filter(Boolean).join(', ') || 'Sem artista'}</span>
             </button>
-            <ConfirmButton label="Apagar" confirm={`Apagar "${s.title}" deste aparelho?`} danger onConfirm={() => lib.remove(s.id)} />
-          </li>
+            <span className="c-meter">{meterLabel(mainMeter(s).meter)}</span>
+            <span className="c-bpm">{Math.round(mainMeter(s).tempoBpm)} bpm</span>
+            <span className="c-voices">{s.voices.map((v) => v.name).join(', ')}</span>
+            <Menu label={`Ações de ${s.title}`}>
+              <MenuItem icon="edit" onClick={() => onOpen(s.id, true)}>
+                Editar
+              </MenuItem>
+              <MenuItem icon="trash" danger onClick={() => setDel(s)}>
+                Apagar deste aparelho
+              </MenuItem>
+            </Menu>
+            {del?.id === s.id && (
+              <div className="confirm-bar" role="alert">
+                <span>Apagar “{s.title}” deste aparelho?</span>
+                <button className="btn btn-ghost" onClick={() => setDel(null)}>
+                  Cancelar
+                </button>
+                <button className="btn btn-danger" onClick={() => (lib.remove(s.id), setDel(null))}>
+                  Apagar
+                </button>
+              </div>
+            )}
+          </div>
         ))}
-      </ul>
-      {!songs.length && <p className="hint">Nenhuma música encontrada.</p>}
-      <p className="hint">
-        Cadernos da fanfarra em PDF (trBone/trPete, números ou nomes): entram com ritmo provisório — marque depois em Editar → Ritmo por toque. Partitura: PDF gerado por programa (Sibelius, MuseScore, Finale), MusicXML (.musicxml, .xml, .mxl) ou o arquivo do MuseScore (.mscz). Foto ou PDF escaneado ainda não.
+      </div>
+      {!songs.length && <p className="empty">Nenhuma música com “{q}”. Confira a grafia ou importe o caderno.</p>}
+      <SourcesPanel lib={lib} />
+      <p className="hint foot-note">
+        Importa cadernos da fanfarra em PDF (trBone/trPete), partituras em PDF gerado por programa, MusicXML ou MuseScore (.mscz) e arquivos .pbtab.json. Caderno entra com ritmo provisório: marque depois em Editar. Foto ou PDF escaneado ainda não.
       </p>
     </div>
   );
 }
 
-function NewSong({ onCreate, defaultEnsemble }: { onCreate: (a: Arrangement) => void; defaultEnsemble?: string }) {
+function NewSong({ onCreate, onCancel, defaultEnsemble }: { onCreate: (a: Arrangement) => void; onCancel: () => void; defaultEnsemble?: string }) {
   const [title, setTitle] = useState('');
   const [inst, setInst] = useState<Instrument>('trombone');
   const [meter, setMeter] = useState('2/4');
@@ -125,7 +158,10 @@ function NewSong({ onCreate, defaultEnsemble }: { onCreate: (a: Arrangement) => 
         <Field label="Andamento (bpm)">
           <input id="new-tempo" type="number" min={30} max={260} value={tempo} onChange={(e) => setTempo(Number(e.target.value))} />
         </Field>
-        <button className="primary" type="submit">
+        <button className="btn btn-ghost" type="button" onClick={onCancel}>
+          Cancelar
+        </button>
+        <button className="btn btn-primary" type="submit">
           Criar e editar
         </button>
       </div>

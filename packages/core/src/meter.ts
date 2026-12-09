@@ -90,3 +90,22 @@ export function resolveBars(arr: Arrangement): Map<string, ResolvedBar> {
   }
   return out;
 }
+
+/**
+ * Fórmula e andamento "da música" para mostrar em listas: a fórmula mais usada nos
+ * compassos (sem contar anacruses) e o andamento mais usado. O `meter` do arranjo
+ * é só o ponto de partida e pode não valer para nenhum compasso.
+ */
+export function mainMeter(arr: Arrangement): { meter: Meter; tempoBpm: number } {
+  const meters = new Map<string, { meter: Meter; n: number }>();
+  const tempos = new Map<number, number>();
+  for (const r of resolveBars(arr).values()) {
+    if (r.bar.pickup) continue;
+    const k = `${r.meter.beats}/${r.meter.unit}`;
+    meters.set(k, { meter: r.meter, n: (meters.get(k)?.n ?? 0) + 1 });
+    tempos.set(r.tempoBpm, (tempos.get(r.tempoBpm) ?? 0) + 1);
+  }
+  const meter = [...meters.values()].sort((a, b) => b.n - a.n)[0]?.meter ?? arr.meter;
+  const tempoBpm = [...tempos.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? arr.tempoBpm;
+  return { meter, tempoBpm };
+}

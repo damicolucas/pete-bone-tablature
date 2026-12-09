@@ -47,7 +47,7 @@ import {
   type Position,
 } from '@pbtab/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ConfirmButton, CountBubble, Digit, DURATIONS, Field, METERS, parseMeter } from '../ui';
+import { ConfirmButton, CountBubble, Digit, DURATIONS, Field, METERS, parseMeter, Icon } from '../ui';
 import { usePlayer } from '../usePlayer';
 import { RhythmPanel } from './RhythmPanel';
 
@@ -239,8 +239,8 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
         <button onClick={redo} disabled={!future.length} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">
           ↷ Refazer
         </button>
-        <button className={playing ? 'primary stop' : 'primary'} onClick={() => (playing ? stop() : play(song, voice, { tempoPct: 100, metronome: true, line }))}>
-          {playing ? '■ Parar' : '▶ Ouvir'}
+        <button className={playing ? 'btn btn-secondary' : 'btn btn-primary'} onClick={() => (playing ? stop() : play(song, voice, { tempoPct: 100, metronome: true, line }))}>
+          {playing ? <><Icon name="stop" /> Parar</> : <><Icon name="play" /> Ouvir</>}
         </button>
       </div>
       {error && <p className="error">{error}</p>}
@@ -366,7 +366,7 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
             Compasso {curBar.label} · {meterLabel(curBar.meter)} · {Math.round(curBar.tempoBpm)} bpm
           </h2>
           <div className="row">
-            <button onClick={() => commit(() => insertBars(song, cursor.barId).arr)}>+ Compasso depois</button>
+            <button onClick={() => commit(() => insertBars(song, cursor.barId).arr)}>Inserir compasso depois</button>
             <button onClick={() => commit(() => duplicateBar(song, cursor.barId).arr)}>Duplicar</button>
             <ConfirmButton label="Apagar compasso" confirm="Apagar o compasso e as notas dele?" danger onConfirm={() => commit(() => deleteBar(song, cursor.barId))} />
           </div>
@@ -524,7 +524,7 @@ function SectionsPanel({ song, commit, onGo, current }: { song: Arrangement; com
         </div>
       ))}
       <div className="row">
-        <button onClick={() => commit(() => addSection(song, nextLetter).arr)}>+ Seção {nextLetter}</button>
+        <button onClick={() => commit(() => addSection(song, nextLetter).arr)}>Nova seção {nextLetter}</button>
       </div>
 
       <h2>Forma (ordem em que se toca)</h2>
@@ -552,7 +552,7 @@ function SectionsPanel({ song, commit, onGo, current }: { song: Arrangement; com
             </option>
           ))}
         </select>
-        <button onClick={() => commit(() => setForm(song, [...song.form, add]))}>+ Acrescentar na forma</button>
+        <button onClick={() => commit(() => setForm(song, [...song.form, add]))}>Pôr no fim da forma</button>
       </div>
       <p className="hint">Com casas, a seção aparece duas vezes seguidas na forma: a 1ª vez toca a 1ª casa, a 2ª vez toca a 2ª.</p>
     </section>
@@ -661,7 +661,7 @@ function InfoPanel({ song, commit }: { song: Arrangement; commit: (a: Arrangemen
           />
         </Field>
       </div>
-      <p className="hint">{entryPoint(song).text} O ▶ conta assim antes de começar. Para entrar no contratempo ou mais cedo, ajuste a anacruse no painel Compasso.</p>
+      <p className="hint">{entryPoint(song).text} O player conta assim antes de começar. Para entrar no contratempo ou mais cedo, ajuste a anacruse no painel Compasso.</p>
     </section>
   );
 }

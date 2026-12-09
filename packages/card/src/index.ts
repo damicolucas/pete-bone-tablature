@@ -36,6 +36,14 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Opções de desenho. `names`: nome da nota acima de cada número (modo aprender). */
 export interface RenderOptions {
   names?: boolean;
+  /**
+   * `full` (padrão): régua de tempos, compassos no tamanho certo.
+   * `compact`: como nos cadernos — os números em fila, juntos dentro do mesmo tempo,
+   * um traço curto nas notas longas e um ponto nos tempos de pausa.
+   */
+  style?: 'full' | 'compact';
+  /** Rodapé com a legenda (tempo, contratempo, segura, prateleiras). Padrão: sem. */
+  legend?: boolean;
 }
 
 export function renderCardSvg(card: CardLayout, size: CardSize = LYRE_CARD, opts: RenderOptions = {}): RenderResult {
@@ -116,7 +124,7 @@ function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): 
   const metaH = size.heightMm * 0.03;
   const bandH = size.heightMm * 0.075;
   const formH = size.heightMm * 0.04;
-  const legendH = size.heightMm * 0.045;
+  const legendH = opts.legend ? size.heightMm * 0.045 : 0;
   const top = pad * 0.6 + metaH + bandH + formH;
   const avail = size.heightMm - top - legendH - pad * 0.8;
   const nLines = card.blocks.filter((b) => b.kind === 'line').length;
@@ -151,6 +159,12 @@ function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): 
   y += formH;
   out += `<line x1="0" y1="${r2(y)}" x2="${r2(size.widthMm)}" y2="${r2(y)}" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
+  if (opts.style === 'compact') {
+    const c = compactBody(card, pad, y, w, size.heightMm - y - legendH - pad * 0.8, size.heightMm * 0.075, !!opts.names, size.widthMm);
+    out += c.body;
+    if (opts.legend) out += legend(size, size.heightMm - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
+    return { body: out, noteMm: c.noteMm };
+  }
   for (const b of card.blocks) {
     if (b.kind === 'section') {
       out += sectionHeader(b, pad, y, f);
@@ -164,7 +178,7 @@ function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): 
     }
   }
 
-  out += legend(size, size.heightMm - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
+  if (opts.legend) out += legend(size, size.heightMm - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
   return { body: out, noteMm: f.note };
 }
 
@@ -246,6 +260,220 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
           const nameSvg = label ? text(X(it.x) + slotW / 2, y + L * 0.41, label, Math.min(L * 0.13, (slotW * 1.5) / Math.max(2, label.length * 0.55)), { anchor: 'middle', family: UI, weight: 600, fill: '#1f5fbf' }) : '';
           out += `<g data-note="${esc(it.noteId)}">` + nameSvg + noteGlyphs(X(it.x), X(it.x) + slotW / 2, numY, it.options, f.note * k, slotW) + '</g>';
         }
+        break;
+    }
+  }
+  return out;
+}
+
+/* ---- resumida (jeito dos cadernos) -------------------------------- */
+
+type Tok =
+  | { kind: 'note'; at: number; w: number; noteId: string; options: (Fingering | null)[]; names: string[] }
+  | { kind: 'hold'; at: number; w: number }
+  | { kind: 'rest'; at: number }
+  | { kind: 'bar'; at: number; style: BarlineStyle }
+  | { kind: 'label'; at: number; text: string };
+
+/** Medidas em "corpos" do número (1 = tamanho da fonte). */
+const C = { digit: 0.56, join: 0.06, beat: 0.42, bar: 0.34, restW: 0.3 };
+
+function noteWidth(n: number): number {
+  return n > 1 ? (n * C.digit + (n - 1) * 0.28) * ALT_SCALE : C.digit;
+}
+
+/**
+ * Uma linha do cartão vira uma fila de números: notas do mesmo tempo juntas,
+ * um espaço a cada tempo novo, traço nas notas de 2 tempos ou mais, ponto nos tempos vazios.
+ */
+export function compactTokens(l: CardLine): { width: number; toks: Tok[] } {
+  const beats = l.items.filter((i): i is Extract<LineItem, { kind: 'dot' }> => i.kind === 'dot' && i.big).map((i) => i.x);
+  const beatLen = beats.length > 1 ? beats[1]! - beats[0]! : 480;
+  const beatOf = (x: number) => {
+    let k = -1;
+    for (const b of beats) if (b <= x) k++;
+    return k;
+  };
+  const notes = l.items.filter((i): i is Extract<LineItem, { kind: 'note' }> => i.kind === 'note');
+  const holds = l.items.filter((i): i is Extract<LineItem, { kind: 'hold' }> => i.kind === 'hold');
+  // quanto cada tempo está ocupado (nota começando ou soando)
+  const busy = new Set<number>();
+  for (const n of notes) busy.add(beatOf(n.x));
+  for (const h of holds) for (let k = beatOf(h.x0); k <= beatOf(Math.max(h.x0, h.x1 - 1)); k++) busy.add(k);
+  const events = [
+    ...l.items.filter((i): i is Extract<LineItem, { kind: 'barline' }> => i.kind === 'barline').map((b) => ({ x: b.x, o: 0, it: b as LineItem })),
+    ...l.items.filter((i): i is Extract<LineItem, { kind: 'bracket' }> => i.kind === 'bracket').map((b) => ({ x: b.x0, o: 1, it: b as LineItem })),
+    ...notes.map((n) => ({ x: n.x, o: 2, it: n as LineItem })),
+    ...beats.filter((b) => !busy.has(beatOf(b))).map((b) => ({ x: b, o: 2, it: { kind: 'dot', x: b, big: true } as LineItem })),
+  ].sort((a, b) => a.x - b.x || a.o - b.o);
+  const toks: Tok[] = [];
+  let at = 0;
+  let lastBeat: number | null = null;
+  let started = false;
+  for (const { it } of events) {
+    if (it.kind === 'barline') {
+      // a barra do começo da linha só aparece se não é simples (ritornelo)
+      if (!started && it.style === 'single') continue;
+      at += started ? C.bar : 0;
+      toks.push({ kind: 'bar', at, style: it.style });
+      at += C.bar;
+      lastBeat = null;
+      started = true;
+      continue;
+    }
+    if (it.kind === 'bracket') {
+      toks.push({ kind: 'label', at, text: it.label });
+      continue;
+    }
+    if (it.kind !== 'note' && it.kind !== 'dot') continue;
+    const b = beatOf(it.x);
+    const prev = toks.at(-1);
+    const wide = prev?.kind === 'note' && prev.options.length > 1;
+    if (lastBeat !== null) at += b === lastBeat ? (wide || (it.kind === 'note' && it.options.length > 1) ? 0.22 : C.join) : C.beat;
+    lastBeat = b;
+    started = true;
+    if (it.kind === 'dot') {
+      toks.push({ kind: 'rest', at });
+      at += C.restW;
+      continue;
+    }
+    const w = noteWidth(it.options.length);
+    toks.push({ kind: 'note', at, w, noteId: it.noteId, options: it.options, names: it.names });
+    at += w;
+    // nota de 2 tempos ou mais: traço curto, maior quanto mais longa (até 3 corpos)
+    const h = holds.filter((x) => x.noteId === it.noteId).reduce((m, x) => m + (x.x1 - x.x0), 0);
+    const len = h / beatLen;
+    if (len >= 1.5) {
+      const dw = Math.min(3, 0.45 * len);
+      at += C.join * 2;
+      toks.push({ kind: 'hold', at, w: dw });
+      at += dw;
+    }
+  }
+  return { width: at, toks };
+}
+
+type Chunk = { width: number; toks: Tok[] };
+
+/** Corta a fila da seção em compassos (cada pedaço termina numa barra), com posições relativas. */
+function chunks(lines: { width: number; toks: Tok[] }[]): Chunk[] {
+  const out: Chunk[] = [];
+  let cur: Tok[] = [];
+  let from = 0;
+  const close = (end: number) => {
+    if (cur.length) out.push({ width: end - from, toks: cur.map((t) => ({ ...t, at: t.at - from })) });
+    cur = [];
+  };
+  for (const l of lines) {
+    from = l.toks[0]?.at ?? 0;
+    for (const t of l.toks) {
+      if (t.kind === 'bar') {
+        cur.push(t);
+        close(t.at + C.bar * 0.2);
+        from = t.at + C.bar;
+        continue;
+      }
+      cur.push(t);
+    }
+    close(l.width);
+  }
+  return out.filter((c) => c.toks.some((t) => t.kind !== 'bar'));
+}
+
+/** Resumida: os compassos de cada seção correm em linhas, com o maior número que couber no cartão. */
+function compactBody(card: CardLayout, x0: number, y0: number, w: number, h: number, maxFs: number, names: boolean, cardW: number): { body: string; noteMm: number } {
+  type Sec = { head: CardSectionHeader; chunks: Chunk[]; cue?: CardCue };
+  const secs: Sec[] = [];
+  let pending: { width: number; toks: Tok[] }[] = [];
+  const flush = () => {
+    const last = secs.at(-1);
+    if (last) last.chunks.push(...chunks(pending));
+    pending = [];
+  };
+  for (const b of card.blocks) {
+    if (b.kind === 'section') {
+      flush();
+      secs.push({ head: b, chunks: [] });
+    } else if (b.kind === 'cue') {
+      flush();
+      if (secs.at(-1)) secs.at(-1)!.cue = b;
+    } else pending.push(compactTokens(b));
+  }
+  flush();
+  const gapEm = 0.55;
+  const flow = (fs: number) =>
+    secs.map((sc) => {
+      const rows: Chunk[][] = [[]];
+      let used = 0;
+      for (const c of sc.chunks) {
+        const need = (rows.at(-1)!.length ? gapEm : 0) + c.width;
+        if (rows.at(-1)!.length && (used + need) * fs > w) {
+          rows.push([]);
+          used = 0;
+        }
+        used += (rows.at(-1)!.length ? gapEm : 0) + c.width;
+        rows.at(-1)!.push(c);
+      }
+      return rows.filter((r) => r.length);
+    });
+  const height = (fs: number, rows: Chunk[][][]) => rows.reduce((m, r, i) => m + fs * 1.05 + r.length * fs * 1.45 + (secs[i]!.cue ? fs * 0.55 : 0), 0);
+  let fs = maxFs;
+  let rows = flow(fs);
+  while (fs > 1 && height(fs, rows) > h) {
+    fs *= 0.96;
+    rows = flow(fs);
+  }
+  const f: Frame = { pad: x0, w, lineH: fs * 1.45, secH: fs * 1.05, note: fs, names };
+  let out = '';
+  let y = y0 + fs * 0.15;
+  secs.forEach((sc, i) => {
+    out += sectionHeader(sc.head, x0, y, { ...f, secH: fs * 1.05 });
+    y += fs * 1.05;
+    for (const r of rows[i]!) {
+      let at = 0;
+      const toks: Tok[] = [];
+      r.forEach((c, k) => {
+        if (k) at += gapEm;
+        for (const t of c.toks) toks.push({ ...t, at: at + t.at });
+        at += c.width;
+      });
+      out += compactRow(toks, x0, y, fs, names);
+      y += fs * 1.45;
+    }
+    if (sc.cue) {
+      out += text(cardW - x0, y + fs * 0.35, `“${sc.cue.text}”`, fs * 0.32, { anchor: 'end', family: UI, fill: '#333' });
+      y += fs * 0.55;
+    }
+  });
+  return { body: out, noteMm: fs };
+}
+
+function compactRow(toks: Tok[], x0: number, y: number, fs: number, names: boolean): string {
+  const X = (u: number) => x0 + u * fs;
+  const base = y + fs * 1.12;
+  let out = '';
+  for (const t of toks) {
+    switch (t.kind) {
+      case 'note': {
+        const label = names ? (new Set(t.names).size === 1 ? t.names[0]! : t.names.join('/')) : '';
+        const nameSvg = label ? text(X(t.at + t.w / 2), base - fs * 0.9, label, fs * 0.28, { anchor: 'middle', family: UI, weight: 600, fill: '#1f5fbf' }) : '';
+        out += `<g data-note="${esc(t.noteId)}">${nameSvg}${noteGlyphs(X(t.at), X(t.at + t.w / 2), base, t.options, fs)}</g>`;
+        break;
+      }
+      case 'hold':
+        out += `<line x1="${r2(X(t.at))}" y1="${r2(base - fs * 0.3)}" x2="${r2(X(t.at + t.w))}" y2="${r2(base - fs * 0.3)}" stroke="${INK}" stroke-width="${r2(fs * 0.07)}"/>`;
+        break;
+      case 'rest':
+        out += `<circle cx="${r2(X(t.at + C.restW / 2))}" cy="${r2(base - fs * 0.3)}" r="${r2(fs * 0.06)}" fill="${SOFT}"/>`;
+        break;
+      case 'bar':
+        out +=
+          t.style === 'single'
+            ? `<line x1="${r2(X(t.at))}" y1="${r2(base - fs * 0.78)}" x2="${r2(X(t.at))}" y2="${r2(base + fs * 0.08)}" stroke="#b9bcb7" stroke-width="${r2(fs * 0.035)}"/>`
+            : barline(X(t.at), base - fs * 0.82, base + fs * 0.1, t.style, fs * 0.035, fs * 1.1);
+        break;
+      case 'label':
+        out += text(X(t.at), base - fs * 0.92, t.text, fs * 0.3, { family: UI, weight: 700 });
         break;
     }
   }

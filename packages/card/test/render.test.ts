@@ -85,4 +85,20 @@ describe('cartão de lira', () => {
     expect(g).not.toContain('>/<');
     expect(g.match(/<text/g)!.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('rodapé com a legenda só quando pedido', () => {
+    expect(renderCardSvg(card).svg).not.toContain('contratempo');
+    expect(renderCardSvg(card, LYRE_CARD, { legend: true }).svg).toContain('contratempo');
+  });
+
+  it('resumida: números em fila, sem régua de tempos, todas as notas destacáveis e maiores', () => {
+    const full = renderCardSvg(card);
+    const short = renderCardSvg(card, LYRE_CARD, { style: 'compact' });
+    const notes = (svg: string) => (svg.match(/data-note="/g) ?? []).length;
+    expect(notes(short.svg)).toBe(notes(full.svg));
+    // a régua desenha um círculo por colcheia; na resumida só sobram os pontos de pausa
+    expect((short.svg.match(/<circle/g) ?? []).length).toBeLessThan((full.svg.match(/<circle/g) ?? []).length / 3);
+    expect(short.noteMm).toBeGreaterThan(full.noteMm);
+    expect(short.fits).toBe(true);
+  });
 });

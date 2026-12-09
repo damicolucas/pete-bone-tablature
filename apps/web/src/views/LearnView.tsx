@@ -1,7 +1,7 @@
 import { FIGURES, TABLES, VALVES, letterName, maxEmbouchure, pitchClassName, positionQuestion, type Cell, type Fingering, type Instrument, type PositionQuestion } from '@pbtab/core';
 import { useState } from 'react';
 import { previewNotes } from '../audio';
-import { Digit, Field } from '../ui';
+import { Digit, Field, Icon } from '../ui';
 
 const EMB_LABEL = ['sublinhado', 'normal', 'negrito', 'contorno', 'contorno + barra', 'contorno + barra + apóstrofo (só trompete)'];
 
@@ -160,12 +160,12 @@ function Rhythm({ inst }: { inst: Instrument }) {
   return (
     <section className="panel">
       <h2>Figuras de ritmo</h2>
-      <p className="hint">Como cada figura aparece no cartão, num compasso de 4 tempos. ▶ toca um compasso de contagem e depois o ritmo, a {BPM} bpm.</p>
+      <p className="hint">Como cada figura aparece no cartão, num compasso de 4 tempos. Tocar faz um compasso de contagem e depois o ritmo, a {BPM} bpm.</p>
       <ul className="fig-list">
         {FIGURES.map((f) => (
           <li key={f.name}>
-            <button aria-label={`Ouvir ${f.name}`} onClick={() => play(f.ticks)}>
-              ▶
+            <button className="play-round small" aria-label={`Ouvir ${f.name}`} title={`Ouvir ${f.name}`} onClick={() => play(f.ticks)}>
+              <Icon name="play" size={18} />
             </button>
             <span className="fig-name">
               <b>{f.name}</b>
@@ -230,11 +230,12 @@ function Quiz({ inst }: { inst: Instrument }) {
       <h2>Quiz: ache a posição</h2>
       <div className="row">
         <p className="quiz-q">
-          Como tocar <b>{pitchClassName(q.answer.written)}</b>?{' '}
-          <button className="link" onClick={() => previewNotes(inst, [{ midi: q.answer.concert, t: 0, d: 0.8 }])}>
-            ▶ ouvir
-          </button>
+          Como tocar <b>{pitchClassName(q.answer.written)}</b>?
         </p>
+        <button className="btn btn-secondary" onClick={() => previewNotes(inst, [{ midi: q.answer.concert, t: 0, d: 0.8 }])}>
+          <Icon name="speaker" />
+          Ouvir a nota
+        </button>
         <label className="check">
           <input id="quiz-easy" type="checkbox" checked={easy} onChange={(e) => (setEasy(e.target.checked), next(e.target.checked))} />
           Só prateleiras 1 e 2

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutCard, type CardLine, type LineItem } from '../src';
+import { createArrangement, layoutCard, type CardLine, type LineItem } from '../src';
 import { loadTurma, tiny } from './helpers';
 
 const arr = loadTurma();
@@ -10,7 +10,7 @@ const digits = (l: CardLine) => of(l, 'note').map((n) => n.options.map((o) => (o
 
 describe('layoutCard – Turma do Funil', () => {
   it('cabeçalho e forma, com repetições seguidas (A x2), frases da letra e entrada como na HONK', () => {
-    expect(card.formLabel).toBe('Intro | A | A | B | A | A | B ||');
+    expect(card.formLabel).toBe('Intro | A | B | A | B ||');
     expect(card.entry).toBe('3/4 - 5');
     expect(card.blocks.filter((b) => b.kind === 'section').map((b) => b.kind === 'section' && b.times)).toEqual([1, 2, 1]);
     expect(card.blocks.filter((b) => b.kind === 'cue').map((b) => b.kind === 'cue' && b.text)).toEqual(['Chegou a turma do funil...', 'Eu bebo sem compromisso...']);
@@ -106,5 +106,18 @@ describe('layoutCard – linhas a/b como no caderno', () => {
     ];
     const l = layoutCard(t, 'v').blocks.find((b): b is CardLine => b.kind === 'line')!;
     expect(digits(l)).toEqual(['6e3/6e3', '1/6e3']);
+  });
+});
+
+describe('forma no cabeçalho do cartão', () => {
+  it('repetição seguida aparece uma vez; vez diferente do "x2" leva o número', () => {
+    const a = createArrangement({ title: 't', meter: { beats: 2, unit: 4 }, tempoBpm: 100, instrument: 'trombone', bars: 1 });
+    const id = a.sections[0]!.id;
+    a.form = [id, id, id, id];
+    expect(layoutCard(a, a.voices[0]!.id).formLabel).toBe('A ||');
+    a.form = [id, id, id];
+    a.sections.push({ id: 'b', name: 'B', bars: [{ id: 'bb' }] });
+    a.form = [id, id, 'b', id];
+    expect(layoutCard(a, a.voices[0]!.id).formLabel).toBe('A | B | A 1x ||');
   });
 });

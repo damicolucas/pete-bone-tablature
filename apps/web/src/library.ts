@@ -63,18 +63,47 @@ export async function readArrangementFile(file: File): Promise<Arrangement> {
   return parseArrangement(await file.text());
 }
 
-function download(name: string, text: string) {
-  const blob = new Blob([text], { type: 'application/json' });
+type Downloads = { save: (r: { filename: string; data: string | Blob }) => Promise<unknown> };
+let downloads: Promise<Downloads | null> | null = null;
+/** Dentro do Claude o arquivo sai pelo "salvar" da página; fora dele, pelo download do navegador. */
+function claudeDownloads(): Promise<Downloads | null> {
+  const c = (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude;
+  if (!c?.use) return Promise.resolve(null);
+  downloads ??= c.use('downloads').then((d) => (d as Downloads | null) ?? null, () => null);
+  return downloads;
+}
+
+/** Salva um arquivo no aparelho. Devolve uma mensagem de erro, ou null se deu certo. */
+export async function saveFile(name: string, data: string | Blob, type = 'application/json'): Promise<string | null> {
+  const d = await claudeDownloads();
+  if (d) {
+    try {
+      await d.save({ filename: name, data });
+      return null;
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      if (code === 'declined') return null;
+      if (code === 'host_unavailable') return 'Este app não consegue salvar arquivos. Abra no navegador ou no computador para salvar.';
+      if (code === 'rate_limited') return 'Já tem um arquivo esperando confirmação. Confirme ou feche e tente de novo.';
+      return 'Não deu para salvar o arquivo aqui.';
+    }
+  }
+  const blob = typeof data === 'string' ? new Blob([data], { type }) : data;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = name;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  return null;
+}
+
+function download(name: string, text: string) {
+  return saveFile(name, text);
 }
 
 /** Baixa o arranjo como .pbtab.json. */
 export function downloadArrangement(arr: Arrangement) {
-  download(`${arr.id}.pbtab.json`, stringifyArrangement(arr));
+  return download(`${arr.id}.pbtab.json`, stringifyArrangement(arr));
 }
 
 /** Baixa o repertório com todas as músicas dele. */
@@ -82,8 +111,8 @@ export function downloadSetlist(setlist: Setlist, songs: Arrangement[]) {
   const used = setlist.items.map((i) => songs.find((s) => s.id === i.arrangementId)).filter((s): s is Arrangement => !!s);
   const unique = [...new Map(used.map((s) => [s.id, s])).values()];
   const bundle: SetlistBundle = { kind: 'pbtab-setlist', version: 1, setlist, songs: unique.map((s) => JSON.parse(stringifyArrangement(s)) as unknown) };
-  const slug = setlist.name.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'repertorio';
-  download(`${slug}.repertorio.pbtab.json`, JSON.stringify(bundle, null, 1));
+  const slug = fileSlug(setlist.name);
+  return download(`${slug}.repertorio.pbtab.json`, JSON.stringify(bundle, null, 1));
 }
 
 /** Move o item `from` para a posição `to` (pura, para arrastar e para ↑/↓). */
@@ -104,4 +133,9 @@ export function songHash(a: Arrangement): string {
     h = Math.imul(h, 0x01000193);
   }
   return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+/** Nome de arquivo sem acento nem espaço ("Carnaval 2027" → "carnaval-2027"). */
+export function fileSlug(name: string): string {
+  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'repertorio';
 }

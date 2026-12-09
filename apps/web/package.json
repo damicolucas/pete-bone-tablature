@@ -11,10 +11,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/barlow": "5.1.0",
+    "@fontsource/barlow-condensed": "5.1.0",
     "@pbtab/card": "workspace:*",
     "@pbtab/core": "workspace:*",
     "@pbtab/musicxml": "workspace:*",
     "@pbtab/pdf-import": "workspace:*",
+    "jspdf": "2.5.2",
     "lz-string": "1.5.0",
     "pdfjs-dist": "4.8.69",
     "react": "18.3.1",
