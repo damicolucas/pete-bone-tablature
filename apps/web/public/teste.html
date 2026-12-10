@@ -54,6 +54,9 @@ button { font-size: 16px; padding: 10px 16px; margin-top: 12px; background: #e9b
   row('CSS flex', css('display', 'flex') || css('display', '-webkit-flex'));
   row('CSS grid', css('display', 'grid'));
   row('CSS variáveis', !!(window.CSS && CSS.supports && CSS.supports('--a', '0')));
+  row('@supports no CSS', !!(window.CSS && CSS.supports));
+  row('CSS inset', !!(window.CSS && CSS.supports && CSS.supports('inset', '0')));
+  row('CSS gap em flex', (function () { var f = document.createElement('div'); f.style.display = 'flex'; f.style.flexDirection = 'column'; f.style.rowGap = '1px'; f.appendChild(document.createElement('div')); f.appendChild(document.createElement('div')); document.body.appendChild(f); var ok = f.scrollHeight === 1; document.body.removeChild(f); return ok; })());
   row('Abrir arquivo (input file)', (function () { var i = document.createElement('input'); i.type = 'file'; return i.type === 'file'; })());
   row('Tela', true);
   document.getElementById('t').lastChild.lastChild.firstChild.nodeValue = screen.width + ' × ' + screen.height + ' (dpr ' + (window.devicePixelRatio || 1) + ')';

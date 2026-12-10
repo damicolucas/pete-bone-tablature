@@ -134,7 +134,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
         )}
         <span className="grow-space" />
         {tab === 'card' ? (
-          <button className="btn btn-secondary" onClick={() => (stop(), setTab('edit'))}>
+          <button className="btn btn-secondary" aria-label="Editar" onClick={() => (stop(), setTab('edit'))}>
             <Icon name="edit" />
             <span className="label-text">Editar</span>
           </button>

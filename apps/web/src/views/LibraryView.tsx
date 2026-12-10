@@ -67,6 +67,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
       {notice && <p className="ok pre">{notice}</p>}
       {creating && <NewSong onCreate={(a) => (lib.upsert(a), setCreating(false), onOpen(a.id, true))} onCancel={() => setCreating(false)} defaultEnsemble={lib.songs.find((s) => s.ensemble)?.ensemble} />}
       <div className="tracks" role="table" aria-label="Músicas">
+        {songs.length > 0 && (
         <div className="track track-head" role="row">
           <span role="columnheader">#</span>
           <span role="columnheader">Título</span>
@@ -75,6 +76,7 @@ export function LibraryView({ lib, onOpen, onImported }: { lib: Library; onOpen:
           <span role="columnheader" className="c-voices">Vozes</span>
           <span role="columnheader" aria-label="Ações" />
         </div>
+        )}
         {songs.map((s, i) => (
           <div className="track" role="row" key={s.id}>
             <span className="c-num">{i + 1}</span>
