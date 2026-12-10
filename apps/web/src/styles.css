@@ -448,6 +448,13 @@ button.big { padding: 16px; font-size: 18px; }
 .tap-pad { display: grid; place-items: center; gap: 6px; min-height: 180px; width: 100%; border-radius: 16px; border: 2px dashed var(--line); background: var(--panel); touch-action: none; user-select: none; -webkit-user-select: none; }
 .tap-pad.on { background: color-mix(in srgb, var(--hl) 22%, var(--raised)); border-style: solid; border-color: var(--hl); }
 .tap-next { font-size: 64px; line-height: 1; }
+.tap-count { font: 600 22px/1 var(--font-display, inherit); color: var(--brass); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.rt-settings { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 12px; }
+.rt-settings:disabled { opacity: 0.55; }
+.rt-calib { align-items: center; }
+.rt-review { display: grid; gap: 10px; padding: 14px; border-radius: 12px; background: var(--raised); }
+.rt-review p { margin: 0; }
+@media (max-width: 899px) { .rhythm .tap-pad { min-height: 42vh; } }
 .tap-strip { display: flex; flex-wrap: wrap; gap: 2px 6px; font-size: 18px; }
 .tap-strip span { opacity: 0.45; padding: 0 2px; border-radius: 4px; }
 .tap-strip span.did { opacity: 1; }

@@ -2,7 +2,7 @@ import { cellAt } from './instruments';
 import { slugify, type ImportIssue } from './import';
 import { notesInOrder } from './fingering';
 import { resolveBars, ticksPerBar } from './meter';
-import type { Arrangement, Bar, Ending, Fingering, Instrument, Meter, NoteEvent, Pitch, Section, Ticks, Voice } from './types';
+import { PPQ, type Arrangement, type Bar, type Ending, type Fingering, type Instrument, type Meter, type NoteEvent, type Pitch, type Section, type Ticks, type Voice } from './types';
 
 /**
  * Cadernos antigos da fanfarra: só os números (posição + prateleira), sem ritmo.
@@ -375,6 +375,62 @@ export function quantizeTaps(taps: Tap[], o: TapOptions): { start: Ticks; dur: T
     const dur = next === undefined ? held : next - starts[i]! - held >= o.grid ? held : next - starts[i]!;
     return { start: starts[i]!, dur };
   });
+}
+
+export interface GridTapOptions {
+  /** Andamento do clique que a pessoa ouviu (já com a velocidade de estudo), em semínimas por minuto. */
+  bpm: number;
+  /** Menor figura: 240 = colcheia, 120 = semicolcheia. */
+  grid: Ticks;
+  /** Instante (mesmo relógio dos toques) do "1" do 1º compasso, logo depois da contagem. */
+  downbeat: number;
+  /** Atraso médio do toque, em segundos: é descontado de cada toque. */
+  latency?: number;
+  /** Pausa menor que isso vira nota mais longa (soltar um pouco antes é normal). Padrão: 2 figuras da grade. */
+  minRest?: Ticks;
+  /** Tamanho do compasso, para achar a anacruse. Padrão: 4/4. */
+  barLen?: Ticks;
+}
+
+/**
+ * Ritmo marcado com metrônomo: cada toque vira o início de uma nota na grade a partir do
+ * "1" depois da contagem, e soltar marca o fim. Toques durante a contagem viram anacruse.
+ * Devolve os tempos já prontos para `applyRhythm` (com `pickup`).
+ */
+export function rhythmFromGridTaps(taps: Tap[], o: GridTapOptions): { timings: { start: Ticks; dur: Ticks }[]; pickup: Ticks } {
+  if (!taps.length) return { timings: [], pickup: 0 };
+  const perSec = (o.bpm / 60) * PPQ;
+  const lat = o.latency ?? 0;
+  const q = (sec: number) => Math.round(((sec - lat - o.downbeat) * perSec) / o.grid) * o.grid;
+  const starts: Ticks[] = [];
+  for (const t of taps) {
+    let s = q(t.down);
+    if (starts.length && s <= starts.at(-1)!) s = starts.at(-1)! + o.grid;
+    starts.push(s);
+  }
+  const minRest = o.minRest ?? o.grid * 2;
+  const raw = taps.map((t, i) => {
+    const start = starts[i]!;
+    let dur = Math.max(o.grid, q(t.up) - start);
+    const next = starts[i + 1];
+    if (next !== undefined && (dur > next - start || next - start - dur < minRest)) dur = next - start;
+    return { start, dur };
+  });
+  const barLen = o.barLen ?? PPQ * 4;
+  const shift = Math.max(0, -raw[0]!.start);
+  const pickup = shift % barLen;
+  return { timings: raw.map((t) => ({ start: t.start + shift, dur: t.dur })), pickup };
+}
+
+/** Atraso médio do toque: cada toque contra o clique mais próximo (mediana, descarta os muito longe). */
+export function tapLatency(taps: number[], clicks: number[]): number | null {
+  if (!clicks.length) return null;
+  const offs = taps
+    .map((t) => clicks.reduce((best, c) => (Math.abs(t - c) < Math.abs(best) ? t - c : best), Infinity))
+    .filter((d) => Math.abs(d) < 0.25)
+    .sort((a, b) => a - b);
+  if (offs.length < 4) return null;
+  return offs[Math.floor(offs.length / 2)]!;
 }
 
 /** Notas de uma seção na ordem do papel: corpo, depois 1ª e 2ª casa (é a ordem da marcação do ritmo). */

@@ -144,6 +144,9 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
           </button>
         )}
         <Menu label="Mais ações">
+          <MenuItem icon="metronome" onClick={() => (stop(), setEditPanel('rhythm'), setEditKey((k) => k + 1), setTab('edit'))}>
+            Marcar o ritmo tocando
+          </MenuItem>
           <MenuItem icon="download" onClick={() => void exportFile()}>
             Salvar arquivo da música
           </MenuItem>
