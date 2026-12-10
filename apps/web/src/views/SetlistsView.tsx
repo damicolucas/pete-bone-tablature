@@ -64,7 +64,7 @@ export function SetlistsView({ lib, initialId, onOpen, onPrint, onToast }: { lib
           }}
         >
           <Field label="Nome do repertório" grow>
-            <input id="new-setlist" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Carnaval 2027, HONK, ensaio de sábado" autoFocus />
+            <input id="new-setlist" value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Carnaval 2027, HONK, ensaio de sábado" />
           </Field>
           {lib.setlists.length > 0 && (
             <button className="btn btn-ghost" type="button" onClick={() => setCreating(false)}>

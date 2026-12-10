@@ -112,8 +112,10 @@ input[type='range'] { width: 100%; accent-color: var(--brass); height: 24px; }
 .btn-icon { display: inline-grid; place-items: center; width: 40px; height: 40px; min-height: 0; padding: 0; border-radius: 50%; border: 0; background: transparent; color: var(--muted); list-style: none; }
 .btn-icon:hover:not(:disabled) { color: var(--ink); background: var(--raised); }
 .btn-icon.on { color: var(--brass); }
-.file { position: relative; }
-.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file { position: relative; overflow: hidden; }
+/* top/left/width/height em vez de inset: navegadores antigos ignoram inset e o input
+   de arquivo, invisível, ficava com a largura nativa e alargava a página */
+.file input { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .toolbar, .action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .search { position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 420px; color: var(--muted); }
 .search .ico { position: absolute; left: 14px; }
@@ -545,6 +547,8 @@ button.big { padding: 16px; font-size: 18px; }
 
 /* celular antigo: sem env() nem calc com env, valores fixos */
 @supports not (inset: 0) {
+  html, body { overflow-x: hidden; }
+  body { word-wrap: break-word; }
   @media (max-width: 899px) {
     .app { display: block; padding: 0 0 60px; }
     .app.with-player { padding-bottom: 136px; }
