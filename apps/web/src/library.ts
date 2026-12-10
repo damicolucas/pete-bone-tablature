@@ -1,5 +1,6 @@
 import { parseArrangement, stringifyArrangement, type Arrangement } from '@pbtab/core';
 import type { Setlist } from './store';
+import { describeText, stripBom } from './sources';
 
 /** Arquivo de repertório: a lista e as músicas dela juntas, para mandar a outra pessoa. */
 export interface SetlistBundle {
@@ -30,13 +31,16 @@ function cleanSetlist(s: Setlist, ids: Set<string>): Setlist {
   return { id: String(s.id || `rep-${Date.now().toString(36)}`), name: String(s.name || 'Repertório'), items };
 }
 
+/** Texto do arquivo; os criados a partir de texto (links) já o trazem pronto. */
+const fileText = (file: File) => (file as File & { pbtabText?: string }).pbtabText ?? file.text();
+
 /** Lê um .pbtab.json (uma música) ou um arquivo de repertório. */
 export function parseLibraryJson(text: string): LibraryFile {
   let data: unknown;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(stripBom(text));
   } catch {
-    throw new Error('O arquivo não é um JSON válido.');
+    throw new Error(`O arquivo não é um JSON válido (${describeText(text)}).`);
   }
   const kind = data && typeof data === 'object' ? (data as { kind?: unknown }).kind : undefined;
   if (kind === 'pbtab-setlist') {
@@ -56,11 +60,11 @@ export function parseLibraryJson(text: string): LibraryFile {
 }
 
 export async function readLibraryFile(file: File): Promise<LibraryFile> {
-  return parseLibraryJson(await file.text());
+  return parseLibraryJson(await fileText(file));
 }
 
 export async function readArrangementFile(file: File): Promise<Arrangement> {
-  return parseArrangement(await file.text());
+  return parseArrangement(await fileText(file));
 }
 
 type Downloads = { save: (r: { filename: string; data: string | Blob }) => Promise<unknown> };

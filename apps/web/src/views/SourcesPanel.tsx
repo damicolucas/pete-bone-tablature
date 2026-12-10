@@ -160,12 +160,12 @@ function UrlForm({ onAdd }: { onAdd: (url: string) => void }) {
           if (!/^https?:$/.test(u.protocol)) throw new Error();
           onAdd(u.href);
         } catch {
-          setErr('Endereço inválido. Comece com http:// ou https://');
+          setErr('Endereço inválido. Confira o que foi digitado (ex.: gist.github.com/usuario/código).');
         }
       }}
     >
       <Field label="Endereço" grow>
-        <input id="src-url" type="url" value={url} onChange={(e) => (setUrl(e.target.value), setErr(''))} placeholder="http://localhost:8080/  ou  https://…/indice.json" />
+        <input id="src-url" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={url} onChange={(e) => (setUrl(e.target.value), setErr(''))} placeholder="http://localhost:8080/  ou  https://…/indice.json" />
       </Field>
       <button className="primary" type="submit">
         Adicionar e sincronizar

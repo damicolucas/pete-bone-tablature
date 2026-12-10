@@ -120,16 +120,39 @@ export function entriesFromFileList(files: FileList): SourceEntry[] {
 
 /* ---------- endereço (URL) ---------- */
 
+export const stripBom = (t: string) => (t.charCodeAt(0) === 0xfeff ? t.slice(1) : t);
+
+/** Resumo do que chegou, para a mensagem de erro dizer algo útil. */
+export function describeText(t: string): string {
+  const head = t.slice(0, 40).replace(/\s+/g, ' ');
+  return `recebi ${t.length} caracteres${t.length ? `, começando com “${head}”` : ''}`;
+}
+
+function xhrText(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('GET', url, true);
+    x.onload = () => (x.status >= 200 && x.status < 300 ? resolve(x.responseText) : reject(new Error(String(x.status))));
+    x.onerror = () => reject(new Error('rede'));
+    x.send();
+  });
+}
+
 /** `new File` só existe a partir do Chrome 38: nos antigos, um Blob com nome. */
 export function makeFile(parts: BlobPart[], name: string, type: string): File {
   try {
-    return new File(parts, name, { type });
+    return withText(new File(parts, name, { type }), parts);
   } catch {
     const b = new Blob(parts, { type }) as Blob & { name: string; lastModified: number };
     b.name = name;
     b.lastModified = Date.now();
-    return b as File;
+    return withText(b as File, parts);
   }
+}
+
+function withText(f: File, parts: BlobPart[]): File {
+  if (parts.length === 1 && typeof parts[0] === 'string') (f as File & { pbtabText?: string }).pbtabText = parts[0];
+  return f;
 }
 
 /**
@@ -182,15 +205,25 @@ export async function listUrl(url: string): Promise<SourceEntry[]> {
     if (!links.length) throw new Error('A página não tem links para .pbtab.json, PDF ou MusicXML.');
     return links.map((u) => urlEntry(u));
   }
-  const sniff = !type.includes('json') && !/\.json(\?|$)/i.test(url) && type.includes('text/plain') ? await r.text() : null;
-  if (sniff !== null && !/^\s*[[{]/.test(sniff)) throw new Error('Não reconheci o conteúdo desse endereço.');
+  let sniff = !type.includes('json') && !/\.json(\?|$)/i.test(url) && type.includes('text/plain') ? stripBom(await r.text()) : null;
+  if (sniff !== null && !/^\s*[[{]/.test(sniff)) {
+    const again = stripBom(await xhrText(base).catch(() => ''));
+    if (!/^\s*[[{]/.test(again)) throw new Error(`Não reconheci o conteúdo desse endereço (${describeText(sniff)}).`);
+    sniff = again;
+  }
   if (sniff !== null || type.includes('json') || /\.json(\?|$)/i.test(url)) {
-    const text = sniff ?? (await r.text());
+    let text = stripBom(sniff ?? (await r.text()));
     let data: unknown;
     try {
       data = JSON.parse(text);
     } catch {
-      throw new Error(`${url} não é um JSON válido.`);
+      // navegadores antigos: o fetch emulado às vezes devolve o texto torto; o XHR puro é o mais confiável
+      try {
+        text = stripBom(await xhrText(base));
+        data = JSON.parse(text);
+      } catch {
+        throw new Error(`${url} não é um JSON válido (${describeText(text)}).`);
+      }
     }
     const urls = urlsFromIndex(data, base);
     if (urls) return urls.map((u) => urlEntry(u));

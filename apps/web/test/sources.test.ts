@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driveFolderId, isSupported, linksFromHtml, makeFile, normalizeUrl, urlsFromIndex } from '../src/sources';
+import { driveFolderId, isSupported, linksFromHtml, describeText, makeFile, normalizeUrl, stripBom, urlsFromIndex } from '../src/sources';
 
 describe('fontes de músicas', () => {
   it('reconhece os arquivos que o app lê', () => {
@@ -43,5 +43,11 @@ describe('fontes de músicas', () => {
     const f = makeFile(['{"a":1}'], 'x.pbtab.json', 'application/json');
     expect(f.name).toBe('x.pbtab.json');
     expect(await f.text()).toBe('{"a":1}');
+  });
+
+  it('tira o BOM e descreve o que chegou', () => {
+    expect(stripBom('\ufeff{"a":1}')).toBe('{"a":1}');
+    expect(describeText('')).toBe('recebi 0 caracteres');
+    expect(describeText('<!DOCTYPE html><html>')).toContain('“<!DOCTYPE html><html>”');
   });
 });
