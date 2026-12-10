@@ -17,7 +17,7 @@ import {
 } from '@pbtab/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { previewNotes } from '../audio';
-import { TapClock, saveLatency, savedLatency } from '../tapClock';
+import { TapClock, eventTime, saveLatency, savedLatency } from '../tapClock';
 import { Digit, Field, METERS, parseMeter, Segmented, Switch } from '../ui';
 
 type Commit = (a: Arrangement | (() => Arrangement)) => void;
@@ -169,12 +169,12 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
     const kd = (e: KeyboardEvent) => {
       if (e.key !== ' ' || (e.target as HTMLElement | null)?.closest?.('input, select, textarea')) return;
       e.preventDefault();
-      if (!e.repeat) press(e.timeStamp);
+      if (!e.repeat) press(eventTime(e));
     };
     const ku = (e: KeyboardEvent) => {
       if (e.key !== ' ') return;
       e.preventDefault();
-      release(e.timeStamp);
+      release(eventTime(e));
     };
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
@@ -257,6 +257,26 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
       setPulseInfo(`${b} bpm`);
     } else setPulseInfo(`bata mais ${4 - pulse.current.length}x`);
   };
+
+  // Toque: eventos de ponteiro onde existem (Chrome 55+); nos antigos (Q5), toque e mouse.
+  // O toque gera um clique de mouse ~300 ms depois: esse é ignorado.
+  const lastTouch = useRef(0);
+  const padHandlers =
+    typeof window !== 'undefined' && 'PointerEvent' in window
+      ? {
+          onPointerDown: (e: React.PointerEvent) => (e.preventDefault(), press(eventTime(e))),
+          onPointerUp: (e: React.PointerEvent) => release(eventTime(e)),
+          onPointerLeave: (e: React.PointerEvent) => release(eventTime(e)),
+          onPointerCancel: (e: React.PointerEvent) => release(eventTime(e)),
+        }
+      : {
+          onTouchStart: (e: React.TouchEvent) => ((lastTouch.current = performance.now()), press(eventTime(e))),
+          onTouchEnd: (e: React.TouchEvent) => ((lastTouch.current = performance.now()), e.preventDefault(), release(eventTime(e))),
+          onTouchCancel: (e: React.TouchEvent) => release(eventTime(e)),
+          onMouseDown: (e: React.MouseEvent) => performance.now() - lastTouch.current > 800 && press(eventTime(e)),
+          onMouseUp: (e: React.MouseEvent) => performance.now() - lastTouch.current > 800 && release(eventTime(e)),
+          onMouseLeave: (e: React.MouseEvent) => release(eventTime(e)),
+        };
 
   const busy = phase !== 'idle';
   const nextNote = notes[taps.length];
@@ -428,10 +448,7 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
             ref={pad}
             type="button"
             className={`tap-pad${held ? ' on' : ''}`}
-            onPointerDown={(e) => (e.preventDefault(), press(e.timeStamp))}
-            onPointerUp={(e) => release(e.timeStamp)}
-            onPointerLeave={(e) => release(e.timeStamp)}
-            onPointerCancel={(e) => release(e.timeStamp)}
+            {...padHandlers}
             onContextMenu={(e) => e.preventDefault()}
             disabled={done && phase !== 'calib'}
           >

@@ -6,6 +6,17 @@ import { brassNote, createOutput, tick } from './audio';
  * Os toques são convertidos para o relógio do áudio já descontando o atraso de saída,
  * então "toque junto com o clique" dá diferença ~0 (fora o atraso do próprio toque).
  */
+let shared: AudioContext | null = null;
+
+/**
+ * Horário de um evento no relógio de performance.now(). Navegadores antigos (Chrome < 49)
+ * mandam `timeStamp` em milissegundos desde 1970: aí vale o agora.
+ */
+export function eventTime(e: { timeStamp: number }): number {
+  const t = e.timeStamp;
+  return !t || t > 1e11 || t > performance.now() + 1000 ? performance.now() : t;
+}
+
 export class TapClock {
   private ctx: AudioContext;
   private out: ReturnType<typeof createOutput>;
@@ -22,14 +33,24 @@ export class TapClock {
   clicks: number[] = [];
 
   constructor() {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    this.ctx = new Ctx({ latencyHint: 'interactive' });
+    // um contexto só para a sessão toda: navegadores antigos limitam quantos podem existir
+    // e não têm ctx.close() para liberar
+    if (!shared) {
+      const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      shared = new Ctx({ latencyHint: 'interactive' });
+    }
+    this.ctx = shared;
     this.out = createOutput(this.ctx, this.ctx.destination);
+  }
+
+  private wake() {
+    // resume() só existe a partir do Chrome 41
+    void this.ctx.resume?.();
   }
 
   /** Começa: `bpm` em semínimas (o que se ouve, já com a velocidade de estudo). */
   start(bpm: number, meter: Meter, countBars = 1) {
-    void this.ctx.resume();
+    this.wake();
     const p = pulses(meter);
     this.beatSec = (60 / bpm) * (p.ticks / 480);
     this.perBar = p.count;
@@ -74,7 +95,7 @@ export class TapClock {
 
   /** Começa uma nota que dura enquanto o dedo estiver apertado (até 8 s); devolve quem solta. */
   hold(instrument: Instrument, midi: number): () => void {
-    void this.ctx.resume();
+    this.wake();
     const stop = brassNote(this.ctx, this.out.music, instrument, midi, this.ctx.currentTime + 0.005, 8);
     return () => stop(this.ctx.currentTime);
   }
@@ -83,7 +104,8 @@ export class TapClock {
     this.stopClicks();
     const { music, clicks } = this.out;
     for (const g of [music, clicks] as GainNode[]) g.gain.setTargetAtTime(0, this.ctx.currentTime, 0.01);
-    setTimeout(() => void this.ctx.close(), 200);
+    const nodes = this.out.nodes;
+    setTimeout(() => nodes.forEach((n) => n.disconnect()), 200);
   }
 }
 
