@@ -11,6 +11,7 @@ import {
   syncEntries,
   type Source,
   type SourceEntry,
+  normalizeUrl,
 } from '../sources';
 import type { Library } from '../store';
 import { ConfirmButton, Field } from '../ui';
@@ -155,7 +156,7 @@ function UrlForm({ onAdd }: { onAdd: (url: string) => void }) {
       onSubmit={(e) => {
         e.preventDefault();
         try {
-          const u = new URL(url.trim());
+          const u = new URL(normalizeUrl(url));
           if (!/^https?:$/.test(u.protocol)) throw new Error();
           onAdd(u.href);
         } catch {
@@ -171,7 +172,7 @@ function UrlForm({ onAdd }: { onAdd: (url: string) => void }) {
       </button>
       {err && <p className="error">{err}</p>}
       <p className="hint">
-        Aceita: uma página de pasta (lista de arquivos), um índice JSON (<code>["musica.pbtab.json", "partitura.pdf"]</code>) ou um arquivo só. Para usar uma pasta do seu computador, abra um terminal dentro dela e rode{' '}
+        Aceita: um link de gist (<code>gist.github.com/…</code>), uma página de pasta (lista de arquivos), um índice JSON (<code>["musica.pbtab.json", "partitura.pdf"]</code>) ou um arquivo só. Para usar uma pasta do seu computador, abra um terminal dentro dela e rode{' '}
         <code>npx http-server --cors</code>; depois use <code>http://localhost:8080/</code>.
       </p>
     </form>

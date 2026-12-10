@@ -120,6 +120,31 @@ export function entriesFromFileList(files: FileList): SourceEntry[] {
 
 /* ---------- endereço (URL) ---------- */
 
+/** `new File` só existe a partir do Chrome 38: nos antigos, um Blob com nome. */
+export function makeFile(parts: BlobPart[], name: string, type: string): File {
+  try {
+    return new File(parts, name, { type });
+  } catch {
+    const b = new Blob(parts, { type }) as Blob & { name: string; lastModified: number };
+    b.name = name;
+    b.lastModified = Date.now();
+    return b as File;
+  }
+}
+
+/**
+ * Deixa o endereço digitável num aparelho pequeno: aceita sem "https://" e troca a
+ * página de um gist (gist.github.com/usuario/id) pelo conteúdo bruto mais recente.
+ */
+export function normalizeUrl(input: string): string {
+  let u = input.trim();
+  if (!u) return u;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = `https://${u}`;
+  const gist = /^https?:\/\/gist\.github\.com\/([^/?#]+)\/([0-9a-f]{20,})\/?(?:[?#].*)?$/i.exec(u);
+  if (gist) return `https://gist.githubusercontent.com/${gist[1]}/${gist[2]}/raw/`;
+  return u;
+}
+
 async function fetchOk(url: string, init?: RequestInit): Promise<Response> {
   let r: Response;
   try {
@@ -142,7 +167,7 @@ function urlEntry(url: string, first?: Response): SourceEntry {
       const r = first ?? (await fetchOk(url));
       first = undefined;
       const blob = await r.blob();
-      return { file: new File([blob], fileName(url), { type: blob.type }), version: versionOf(r, blob.size) };
+      return { file: makeFile([blob], fileName(url), blob.type), version: versionOf(r, blob.size) };
     },
   };
 }
@@ -157,8 +182,10 @@ export async function listUrl(url: string): Promise<SourceEntry[]> {
     if (!links.length) throw new Error('A página não tem links para .pbtab.json, PDF ou MusicXML.');
     return links.map((u) => urlEntry(u));
   }
-  if (type.includes('json') || /\.json(\?|$)/i.test(url)) {
-    const text = await r.text();
+  const sniff = !type.includes('json') && !/\.json(\?|$)/i.test(url) && type.includes('text/plain') ? await r.text() : null;
+  if (sniff !== null && !/^\s*[[{]/.test(sniff)) throw new Error('Não reconheci o conteúdo desse endereço.');
+  if (sniff !== null || type.includes('json') || /\.json(\?|$)/i.test(url)) {
+    const text = sniff ?? (await r.text());
     let data: unknown;
     try {
       data = JSON.parse(text);
@@ -168,7 +195,7 @@ export async function listUrl(url: string): Promise<SourceEntry[]> {
     const urls = urlsFromIndex(data, base);
     if (urls) return urls.map((u) => urlEntry(u));
     const version = versionOf(r, text.length);
-    return [{ path: url, load: async () => ({ file: new File([text], fileName(url).endsWith('.json') ? fileName(url) : 'musica.pbtab.json', { type: 'application/json' }), version }) }];
+    return [{ path: url, load: async () => ({ file: makeFile([text], fileName(url).endsWith('.json') ? fileName(url) : 'musica.pbtab.json', 'application/json'), version }) }];
   }
   if (isSupported(fileName(url))) return [urlEntry(url, r)];
   throw new Error('Não reconheci o conteúdo desse endereço.');
@@ -269,7 +296,7 @@ export async function listDrive(folderId: string, prefix = '', depth = 0): Promi
           version,
           load: async () => {
             const res = await driveGet(`files/${f.id}?alt=media&supportsAllDrives=true`, await driveToken());
-            return { file: new File([await res.blob()], f.name, { type: f.mimeType }), version };
+            return { file: makeFile([await res.blob()], f.name, f.mimeType), version };
           },
         });
       }

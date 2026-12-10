@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { driveFolderId, isSupported, linksFromHtml, urlsFromIndex } from '../src/sources';
+import { driveFolderId, isSupported, linksFromHtml, makeFile, normalizeUrl, urlsFromIndex } from '../src/sources';
 
 describe('fontes de músicas', () => {
   it('reconhece os arquivos que o app lê', () => {
@@ -28,5 +28,20 @@ describe('fontes de músicas', () => {
     expect(driveFolderId('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp')).toBe('1AbCdEfGhIjKlMnOp');
     expect(driveFolderId('1AbCdEfGhIjKlMnOp')).toBe('1AbCdEfGhIjKlMnOp');
     expect(driveFolderId('qualquer coisa')).toBeNull();
+  });
+
+  it('deixa o endereço digitável: sem https e com página de gist', () => {
+    expect(normalizeUrl(' exemplo.com/lista.json ')).toBe('https://exemplo.com/lista.json');
+    expect(normalizeUrl('http://localhost:8080/')).toBe('http://localhost:8080/');
+    expect(normalizeUrl('gist.github.com/fulano/0123456789abcdef0123456789abcdef')).toBe(
+      'https://gist.githubusercontent.com/fulano/0123456789abcdef0123456789abcdef/raw/',
+    );
+    expect(normalizeUrl('https://gist.githubusercontent.com/f/abc/raw/x.json')).toBe('https://gist.githubusercontent.com/f/abc/raw/x.json');
+  });
+
+  it('cria arquivo com nome', async () => {
+    const f = makeFile(['{"a":1}'], 'x.pbtab.json', 'application/json');
+    expect(f.name).toBe('x.pbtab.json');
+    expect(await f.text()).toBe('{"a":1}');
   });
 });
