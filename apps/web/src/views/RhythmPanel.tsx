@@ -329,7 +329,7 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
             ]}
           />
         </div>
-        <div className="row">
+        <div className="fields">
           <Field label="Trecho" grow>
             <select id="rt-section" value={section.id} onChange={(e) => (setSectionId(e.target.value), setTaps([]))}>
               {song.sections.map((s) => (
@@ -352,8 +352,6 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
           <button type="button" className="btn btn-secondary" onClick={tapPulse} title="Bata no ritmo do pé, 4 vezes ou mais">
             Bater o pulso {pulseInfo && `· ${pulseInfo}`}
           </button>
-        </div>
-        <div className="row">
           <Field label="Menor figura">
             <select id="rt-grid" value={grid} onChange={(e) => setGrid(Number(e.target.value))}>
               <option value={120}>Semicolcheia</option>
@@ -380,17 +378,19 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
               </select>
             </Field>
           )}
+        </div>
+        <div className="row center">
           <Switch id="rt-sound" checked={sound} onChange={setSound} label="Soar a nota no toque" />
         </div>
         {mode === 'metro' ? (
-          <div className="row rt-calib">
-            <span className="hint">
+          <div className="rt-calib">
+            <span>
               Atraso do toque: <b>{Math.round(latency * 1000)} ms</b>
             </span>
-            <button type="button" className="btn btn-ghost" onClick={calibrate}>
+            <button type="button" className="btn btn-secondary sm" onClick={calibrate}>
               Calibrar
             </button>
-            {calibMsg && <span className="hint">{calibMsg}</span>}
+            {calibMsg && <span className="hint rt-calib-msg">{calibMsg}</span>}
           </div>
         ) : (
           <div className="row">

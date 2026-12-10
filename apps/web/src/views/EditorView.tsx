@@ -47,7 +47,7 @@ import {
   type Position,
 } from '@pbtab/core';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ConfirmButton, CountBubble, Digit, DURATIONS, Field, METERS, parseMeter, Icon } from '../ui';
+import { ConfirmButton, CountBubble, Digit, DURATIONS, Field, METERS, parseMeter, Icon, Switch } from '../ui';
 import { usePlayer } from '../usePlayer';
 import { RhythmPanel } from './RhythmPanel';
 
@@ -228,17 +228,19 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
           <select id="ed-voice" value={voice.id} onChange={(e) => (setVoiceId(e.target.value), setSelected(null))}>
             {song.voices.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.name} ({v.instrument})
+                {v.name.toLowerCase().includes(v.instrument) ? v.name : `${v.name} (${v.instrument})`}
               </option>
             ))}
           </select>
         </Field>
-        <button onClick={undo} disabled={!past.length} aria-label="Desfazer" title="Desfazer (Ctrl+Z)">
-          ↶ Desfazer
-        </button>
-        <button onClick={redo} disabled={!future.length} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">
-          ↷ Refazer
-        </button>
+        <div className="ed-history">
+          <button className="btn-icon" onClick={undo} disabled={!past.length} aria-label="Desfazer" title="Desfazer (Ctrl+Z)">
+            <Icon name="undo" />
+          </button>
+          <button className="btn-icon" onClick={redo} disabled={!future.length} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">
+            <Icon name="redo" />
+          </button>
+        </div>
         <button className={playing ? 'btn btn-secondary' : 'btn btn-primary'} onClick={() => (playing ? stop() : play(song, voice, { tempoPct: 100, metronome: true, line }))}>
           {playing ? <><Icon name="stop" /> Parar</> : <><Icon name="play" /> Ouvir</>}
         </button>
@@ -283,7 +285,7 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
         ))}
       </div>
 
-      <nav className="tabs ed-tabs" aria-label="Painel">
+      <nav className="ed-tabs" aria-label="Painel">
         {(
           [
             ['notes', 'Notas'],
@@ -294,7 +296,7 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
             ['info', 'Dados'],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} className={panel === id ? 'on' : ''} onClick={() => setPanel(id)}>
+          <button key={id} type="button" aria-current={panel === id ? 'true' : undefined} className={panel === id ? 'on' : ''} onClick={() => setPanel(id)}>
             {label}
           </button>
         ))}
@@ -335,15 +337,17 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
             </div>
           )}
           <div className="row">
-            <button onClick={rest}>{selectedNote ? 'Apagar nota' : 'Pausa (avança)'}</button>
-            {pos !== null && <button onClick={() => setPos(null)}>Cancelar posição</button>}
+            <button className="btn btn-secondary" onClick={rest}>{selectedNote ? 'Apagar nota' : 'Pausa (avança)'}</button>
+            {pos !== null && (
+              <button className="btn btn-ghost" onClick={() => setPos(null)}>
+                Cancelar posição
+              </button>
+            )}
           </div>
           <details className="more">
             <summary>Mais opções</summary>
           <div className="row">
-            <label className="check">
-              <input type="checkbox" checked={fine} onChange={(e) => setFine(e.target.checked)} /> Grade fina (semicolcheia)
-            </label>
+            <Switch id="ed-fine" checked={fine} onChange={setFine} label="Grade fina (semicolcheia)" />
             <Field label="Escrevendo na">
               <select id="ed-line" value={line} onChange={(e) => setLine(Number(e.target.value))}>
                 <option value={1}>1ª linha</option>
@@ -351,7 +355,9 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
               </select>
             </Field>
             {selectedNote?.alternatives && (
-              <button onClick={() => commit(() => clearLines(song, voice.id, selectedNote.id))}>Tirar linhas a/b desta seção</button>
+              <button className="btn btn-secondary" onClick={() => commit(() => clearLines(song, voice.id, selectedNote.id))}>
+                Tirar linhas a/b desta seção
+              </button>
             )}
           </div>
           {line > 1 && <p className="hint">2ª linha: selecione uma nota e escolha posição + prateleira. A seção inteira ganha a 2ª linha (igual à 1ª onde você não mudar).</p>}
@@ -366,11 +372,15 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
             Compasso {curBar.label} · {meterLabel(curBar.meter)} · {Math.round(curBar.tempoBpm)} bpm
           </h2>
           <div className="row">
-            <button onClick={() => commit(() => insertBars(song, cursor.barId).arr)}>Inserir compasso depois</button>
-            <button onClick={() => commit(() => duplicateBar(song, cursor.barId).arr)}>Duplicar</button>
+            <button className="btn btn-secondary" onClick={() => commit(() => insertBars(song, cursor.barId).arr)}>
+              Inserir compasso depois
+            </button>
+            <button className="btn btn-secondary" onClick={() => commit(() => duplicateBar(song, cursor.barId).arr)}>
+              Duplicar
+            </button>
             <ConfirmButton label="Apagar compasso" confirm="Apagar o compasso e as notas dele?" danger onConfirm={() => commit(() => deleteBar(song, cursor.barId))} />
           </div>
-          <div className="row">
+          <div className="fields">
             <Field label="Fórmula a partir daqui">
               <select id="ed-meter" value={meterLabel(curBar.meter)} onChange={(e) => commit(() => setMeterFrom(song, cursor.barId, parseMeter(e.target.value)))}>
                 {[...new Set([meterLabel(curBar.meter), ...METERS])].map((m) => (
@@ -415,9 +425,7 @@ export function EditorView({ song, onChange, startPanel }: { song: Arrangement; 
       {panel === 'rhythm' && <RhythmPanel song={song} voice={voice} commit={commit} />}
 
       <section className="stage">
-        <label className="check">
-          <input type="checkbox" checked={preview} onChange={(e) => setPreview(e.target.checked)} /> Mostrar o cartão
-        </label>
+        <Switch id="ed-preview" checked={preview} onChange={setPreview} label="Mostrar o cartão" />
         {preview && <div className="card small" dangerouslySetInnerHTML={{ __html: previewSvg }} />}
       </section>
     </div>
@@ -497,25 +505,38 @@ function SectionsPanel({ song, commit, onGo, current }: { song: Arrangement; com
       <h2>Seções</h2>
       {song.sections.map((s, i) => (
         <div key={s.id} className={`sec-row${current === s.id ? ' cur' : ''}`}>
+          <div className="sec-head">
+            <span className="sec-box">{s.name}</span>
+            <span className="hint">
+              {s.bars.length} compasso{s.bars.length === 1 ? '' : 's'}
+              {s.endings ? ' + casas' : ''}
+            </span>
+            <span className="grow-space" />
+            <button className="btn-icon" onClick={() => onGo(s.bars[0]!.id)} aria-label={`Ir para ${s.name}`} title="Ir para a seção">
+              <Icon name="target" />
+            </button>
+            <button className="btn-icon" disabled={i === 0} onClick={() => commit(() => moveSection(song, s.id, -1))} aria-label="Subir">
+              <Icon name="up" />
+            </button>
+            <button className="btn-icon" disabled={i === song.sections.length - 1} onClick={() => commit(() => moveSection(song, s.id, 1))} aria-label="Descer">
+              <Icon name="down" />
+            </button>
+          </div>
+          <div className="fields">
           <Field label="Nome">
             <input defaultValue={s.name} key={s.name} onBlur={(e) => e.target.value.trim() && e.target.value !== s.name && commit(() => updateSection(song, s.id, { name: e.target.value.trim() }))} />
           </Field>
           <Field label="Frase da letra (fim da seção)" grow>
             <input defaultValue={s.cue ?? ''} key={s.cue ?? ''} placeholder="Ex.: Chegou a turma do funil…" onBlur={(e) => e.target.value !== (s.cue ?? '') && commit(() => updateSection(song, s.id, { cue: e.target.value.trim() }))} />
           </Field>
+          </div>
           <div className="row">
-            <span className="hint">{s.bars.length} compasso(s){s.endings ? ` + casas` : ''}</span>
-            <button onClick={() => onGo(s.bars[0]!.id)}>Ir</button>
-            <button disabled={i === 0} onClick={() => commit(() => moveSection(song, s.id, -1))} aria-label="Subir">
-              ↑
-            </button>
-            <button disabled={i === song.sections.length - 1} onClick={() => commit(() => moveSection(song, s.id, 1))} aria-label="Descer">
-              ↓
-            </button>
             {s.endings ? (
-              <button onClick={() => commit(() => removeEndings(song, s.id))}>Tirar casas</button>
+              <button className="btn btn-secondary" onClick={() => commit(() => removeEndings(song, s.id))}>
+                Tirar casas
+              </button>
             ) : (
-              <button onClick={() => commit(() => addEndings(song, s.id, 1))} title="O último compasso vira 1ª casa e uma cópia dele vira a 2ª">
+              <button className="btn btn-secondary" onClick={() => commit(() => addEndings(song, s.id, 1))} title="O último compasso vira 1ª casa e uma cópia dele vira a 2ª">
                 Criar 1ª/2ª casa
               </button>
             )}
@@ -524,7 +545,9 @@ function SectionsPanel({ song, commit, onGo, current }: { song: Arrangement; com
         </div>
       ))}
       <div className="row">
-        <button onClick={() => commit(() => addSection(song, nextLetter).arr)}>Nova seção {nextLetter}</button>
+        <button className="btn btn-secondary" onClick={() => commit(() => addSection(song, nextLetter).arr)}>
+          <Icon name="plus" /> Nova seção {nextLetter}
+        </button>
       </div>
 
       <h2>Forma (ordem em que se toca)</h2>
@@ -532,27 +555,29 @@ function SectionsPanel({ song, commit, onGo, current }: { song: Arrangement; com
         {song.form.map((id, i) => (
           <li key={i}>
             <span className="sec-box">{names.get(id)}</span>
-            <button disabled={i === 0} aria-label="Antes" onClick={() => commit(() => setForm(song, swap(song.form, i, i - 1)))}>
-              ←
+            <button className="btn-icon sm" disabled={i === 0} aria-label="Antes" onClick={() => commit(() => setForm(song, swap(song.form, i, i - 1)))}>
+              <Icon name="back" size={16} />
             </button>
-            <button disabled={i === song.form.length - 1} aria-label="Depois" onClick={() => commit(() => setForm(song, swap(song.form, i, i + 1)))}>
-              →
+            <button className="btn-icon sm" disabled={i === song.form.length - 1} aria-label="Depois" onClick={() => commit(() => setForm(song, swap(song.form, i, i + 1)))}>
+              <Icon name="fwd" size={16} />
             </button>
-            <button disabled={song.form.length === 1} aria-label="Tirar da forma" onClick={() => commit(() => setForm(song, song.form.filter((_, k) => k !== i)))}>
-              ×
+            <button className="btn-icon sm" disabled={song.form.length === 1} aria-label="Tirar da forma" onClick={() => commit(() => setForm(song, song.form.filter((_, k) => k !== i)))}>
+              <Icon name="close" size={16} />
             </button>
           </li>
         ))}
       </ol>
       <div className="row">
-        <select value={add} onChange={(e) => setAdd(e.target.value)} aria-label="Seção para acrescentar">
+        <select className="form-add" value={add} onChange={(e) => setAdd(e.target.value)} aria-label="Seção para acrescentar">
           {song.sections.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
         </select>
-        <button onClick={() => commit(() => setForm(song, [...song.form, add]))}>Pôr no fim da forma</button>
+        <button className="btn btn-secondary" onClick={() => commit(() => setForm(song, [...song.form, add]))}>
+          Pôr no fim da forma
+        </button>
       </div>
       <p className="hint">Com casas, a seção aparece duas vezes seguidas na forma: a 1ª vez toca a 1ª casa, a 2ª vez toca a 2ª.</p>
     </section>
@@ -573,7 +598,8 @@ function VoicesPanel({ song, commit, onSelect }: { song: Arrangement; commit: (a
     <section className="panel">
       <h2>Vozes</h2>
       {song.voices.map((v) => (
-        <div key={v.id} className="row">
+        <div key={v.id} className="sub-card">
+          <div className="fields">
           <Field label="Nome" grow>
             <input defaultValue={v.name} key={v.name} onBlur={(e) => e.target.value.trim() && e.target.value !== v.name && commit(() => updateVoice(song, v.id, { name: e.target.value.trim() }))} />
           </Field>
@@ -583,11 +609,15 @@ function VoicesPanel({ song, commit, onSelect }: { song: Arrangement; commit: (a
               <option value="trombone">Trombone</option>
             </select>
           </Field>
-          <span className="hint">{v.notes.length} notas</span>
-          <ConfirmButton label="Apagar" confirm={`Apagar a voz ${v.name}?`} danger onConfirm={() => commit(() => deleteVoice(song, v.id))} />
+          </div>
+          <div className="row center">
+            <span className="hint grow-space">{v.notes.length} notas</span>
+            <ConfirmButton label="Apagar voz" confirm={`Apagar a voz ${v.name}?`} danger onConfirm={() => commit(() => deleteVoice(song, v.id))} />
+          </div>
         </div>
       ))}
-      <div className="row">
+      <div className="sub-card">
+        <div className="fields">
         <Field label="Nova voz" grow>
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Trompete 2 (harmonia)" />
         </Field>
@@ -597,7 +627,9 @@ function VoicesPanel({ song, commit, onSelect }: { song: Arrangement; commit: (a
             <option value="trombone">Trombone</option>
           </select>
         </Field>
+        </div>
         <button
+          className="btn btn-secondary"
           onClick={() => {
             const r = addVoice(song, name.trim() || (inst === 'trombone' ? 'Trombone 2' : 'Trompete 2'), inst);
             commit(r.arr);
@@ -605,7 +637,7 @@ function VoicesPanel({ song, commit, onSelect }: { song: Arrangement; commit: (a
             setName('');
           }}
         >
-          + Adicionar voz
+          <Icon name="plus" /> Adicionar voz
         </button>
       </div>
       <p className="hint">Cada voz vira um cartão próprio, com a mesma numeração de compassos das outras.</p>
@@ -634,19 +666,19 @@ function InfoPanel({ song, commit }: { song: Arrangement; commit: (a: Arrangemen
   return (
     <section className="panel">
       <h2>Dados da música</h2>
-      <div className="row">{field('title', 'Título')}</div>
-      <div className="row">
+      <div className="fields">{field('title', 'Título')}</div>
+      <div className="fields">
         {field('ensemble', 'Fanfarra', 'Bocas Malditas')}
         {field('arranger', 'Arranjo')}
       </div>
-      <div className="row">
+      <div className="fields">
         {field('artist', 'Artista original')}
         <Field label="Versão">
           <input type="number" min={1} defaultValue={song.version} key={song.version} onBlur={(e) => Number(e.target.value) !== song.version && commit(() => updateInfo(song, { version: Math.max(1, Number(e.target.value)) }))} />
         </Field>
       </div>
       <h2>Entrada</h2>
-      <div className="row">
+      <div className="fields">
         {field('entry', 'No cartão (Ent:)', 'Ex.: 3/4 - 5')}
         <Field label="Contagem da regente (uma palavra por tempo)" grow>
           <input

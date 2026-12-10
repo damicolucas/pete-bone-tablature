@@ -254,7 +254,7 @@ function Quiz({ inst }: { inst: Instrument }) {
         </p>
       )}
       <div className="row">
-        <button className="primary" onClick={() => next()}>
+        <button className="btn btn-primary" onClick={() => next()}>
           Próxima
         </button>
         <span className="hint">

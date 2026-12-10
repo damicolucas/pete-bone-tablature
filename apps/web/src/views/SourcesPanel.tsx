@@ -14,7 +14,7 @@ import {
   normalizeUrl,
 } from '../sources';
 import type { Library } from '../store';
-import { ConfirmButton, Field } from '../ui';
+import { ConfirmButton, Field, Icon } from '../ui';
 
 type Adding = null | 'url' | 'drive';
 
@@ -80,36 +80,40 @@ export function SourcesPanel({ lib }: { lib: Library }) {
     <details className="panel sources" open={lib.sources.length > 0 || undefined}>
       <summary>
         <h2>Fontes de músicas</h2>
-        <span className="hint">Pasta do computador, endereço (URL) ou pasta do Google Drive.</span>
+        <span className="hint">Traga músicas de um link (gist), de uma pasta ou do Google Drive e atualize quando quiser.</span>
       </summary>
 
       {lib.sources.length > 0 && (
         <ul className="src-list">
           {lib.sources.map((s) => (
             <li key={s.id}>
-              <span className="src-kind">{s.kind === 'folder' ? 'Pasta' : s.kind === 'url' ? 'URL' : 'Drive'}</span>
+              <span className="src-kind" aria-hidden="true">
+                <Icon name={s.kind === 'folder' ? 'folder' : s.kind === 'url' ? 'link' : 'cloud'} />
+              </span>
               <span className="grow">
                 <strong>{s.name}</strong>
                 <span className="hint">
                   {Object.keys(s.seen ?? {}).length} arquivo(s) · {s.lastSync ? `sincronizada ${new Date(s.lastSync).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : 'nunca sincronizada'}
                 </span>
               </span>
-              <button disabled={!!busy} onClick={() => void sync(s)}>
-                Sincronizar
-              </button>
-              <ConfirmButton label="Tirar" confirm="Tirar esta fonte? As músicas já importadas ficam." danger onConfirm={() => lib.setSources((ls) => ls.filter((x) => x.id !== s.id))} />
+              <span className="src-actions">
+                <button className="btn btn-secondary sm" disabled={!!busy} onClick={() => void sync(s)}>
+                  <Icon name="sync" size={18} /> Sincronizar
+                </button>
+                <ConfirmButton label="Tirar" confirm="Tirar esta fonte? As músicas já importadas ficam." danger onConfirm={() => lib.setSources((ls) => ls.filter((x) => x.id !== s.id))} />
+              </span>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="row">
+      <div className="src-add" role="group" aria-label="Adicionar fonte">
         {canPickFolder() ? (
-          <button disabled={!!busy} onClick={() => void addFolder()}>
-            + Pasta do computador
+          <button className="btn btn-secondary" disabled={!!busy} onClick={() => void addFolder()}>
+            <Icon name="folder" size={18} /> Pasta do computador
           </button>
         ) : (
-          <label className="file">
+          <label className="file btn btn-secondary">
             <input
               ref={dirInput}
               type="file"
@@ -122,14 +126,14 @@ export function SourcesPanel({ lib }: { lib: Library }) {
                 e.target.value = '';
               }}
             />
-            Importar uma pasta
+            <Icon name="folder" size={18} /> Importar uma pasta
           </label>
         )}
-        <button className={adding === 'url' ? 'on' : ''} disabled={!!busy} onClick={() => setAdding(adding === 'url' ? null : 'url')}>
-          + Endereço (URL)
+        <button className={`btn btn-secondary${adding === 'url' ? ' on' : ''}`} aria-expanded={adding === 'url'} disabled={!!busy} onClick={() => setAdding(adding === 'url' ? null : 'url')}>
+          <Icon name="link" size={18} /> Endereço (URL)
         </button>
-        <button className={adding === 'drive' ? 'on' : ''} disabled={!!busy} onClick={() => setAdding(adding === 'drive' ? null : 'drive')}>
-          + Google Drive
+        <button className={`btn btn-secondary${adding === 'drive' ? ' on' : ''}`} aria-expanded={adding === 'drive'} disabled={!!busy} onClick={() => setAdding(adding === 'drive' ? null : 'drive')}>
+          <Icon name="cloud" size={18} /> Google Drive
         </button>
       </div>
       {!canPickFolder() && <p className="hint">Neste navegador a pasta é lida uma vez (sem sincronizar depois). No Chrome ou Edge do computador ela fica salva.</p>}
@@ -165,16 +169,19 @@ function UrlForm({ onAdd }: { onAdd: (url: string) => void }) {
       }}
     >
       <Field label="Endereço" grow>
-        <input id="src-url" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={url} onChange={(e) => (setUrl(e.target.value), setErr(''))} placeholder="http://localhost:8080/  ou  https://…/indice.json" />
+        <input id="src-url" type="text" inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={url} onChange={(e) => (setUrl(e.target.value), setErr(''))} placeholder="gist.github.com/…" />
       </Field>
-      <button className="primary" type="submit">
+      <button className="btn btn-primary" type="submit">
         Adicionar e sincronizar
       </button>
       {err && <p className="error">{err}</p>}
-      <p className="hint">
-        Aceita: um link de gist (<code>gist.github.com/…</code>), uma página de pasta (lista de arquivos), um índice JSON (<code>["musica.pbtab.json", "partitura.pdf"]</code>) ou um arquivo só. Para usar uma pasta do seu computador, abra um terminal dentro dela e rode{' '}
-        <code>npx http-server --cors</code>; depois use <code>http://localhost:8080/</code>.
-      </p>
+      <p className="hint">Aceita um link de gist, de um arquivo (.pbtab.json, PDF ou MusicXML), de uma página que lista arquivos ou de um índice JSON. Pode digitar sem o https://.</p>
+      <details className="help">
+        <summary>Usar uma pasta do computador por link</summary>
+        <p className="hint">
+          Abra um terminal dentro da pasta e rode <code>npx http-server --cors</code>. Depois use o endereço <code>http://localhost:8080/</code>.
+        </p>
+      </details>
     </form>
   );
 }
@@ -207,7 +214,7 @@ function DriveForm({ onAdd, onError }: { onAdd: (folderId: string, name: string)
       <Field label="Client ID do Google" grow>
         <input id="src-client" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="…apps.googleusercontent.com" />
       </Field>
-      <button className="primary" type="submit" disabled={busy}>
+      <button className="btn btn-primary" type="submit" disabled={busy}>
         {busy ? 'Entrando no Google…' : 'Entrar e sincronizar'}
       </button>
       <details className="help">
