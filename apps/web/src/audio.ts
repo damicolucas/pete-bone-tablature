@@ -95,8 +95,9 @@ export function brassNote(ctx: BaseAudioContext, out: AudioNode, instrument: Ins
   amp.gain.setTargetAtTime(level * 0.82, t + 0.06, 0.08);
   amp.gain.setTargetAtTime(0, t + d - release, release / 2.5);
   // vibrato discreto depois de 0,3 s
+  let lfo: OscillatorNode | null = null;
   if (d > 0.45) {
-    const lfo = ctx.createOscillator();
+    lfo = ctx.createOscillator();
     const depth = ctx.createGain();
     lfo.frequency.value = 5.2;
     depth.gain.setValueAtTime(0, t);
@@ -113,6 +114,19 @@ export function brassNote(ctx: BaseAudioContext, out: AudioNode, instrument: Ins
     osc.disconnect();
     flt.disconnect();
     amp.disconnect();
+  };
+  /** Corta a nota antes (nota segurada: solta quando o dedo sai). */
+  return (at: number) => {
+    const when = Math.max(at, t + 0.03);
+    amp.gain.cancelScheduledValues(when);
+    amp.gain.setTargetAtTime(0, when, 0.012);
+    for (const o of [osc, lfo]) {
+      try {
+        o?.stop(when + 0.12);
+      } catch {
+        /* navegadores antigos não aceitam um 2º stop: a nota some pelo volume */
+      }
+    }
   };
 }
 

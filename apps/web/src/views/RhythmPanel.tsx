@@ -72,6 +72,8 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
   const down = useRef<number | null>(null);
   const [held, setHeld] = useState(false);
   const clock = useRef<TapClock | null>(null);
+  /** Solta a nota que está soando enquanto o dedo está apertado. */
+  const sounding = useRef<(() => void) | null>(null);
   const [pos, setPos] = useState<{ count: number | null; bar: number; beat: number } | null>(null);
   const pulse = useRef<number[]>([]);
   const pad = useRef<HTMLButtonElement>(null);
@@ -111,8 +113,12 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
     if (!sound || !n) return;
     const cell = n.fingering ? cellAt(n.fingering, voice.instrument) : undefined;
     const midi = cell?.concert ?? n.pitch;
-    if (mode === 'metro' && clock.current) clock.current.note(voice.instrument, midi);
-    else previewNotes(voice.instrument, [{ midi, t: 0, d: 0.25 }]);
+    sounding.current?.();
+    sounding.current = clock.current?.hold(voice.instrument, midi) ?? null;
+  };
+  const silence = () => {
+    sounding.current?.();
+    sounding.current = null;
   };
 
   const press = (perfMs: number) => {
@@ -129,6 +135,7 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
     if (down.current === null) return;
     const d = down.current;
     down.current = null;
+    silence();
     setHeld(false);
     setTaps((t) => [...t, { down: d, up: Math.max(d + 0.02, time(perfMs)) }]);
   };
@@ -195,11 +202,14 @@ export function RhythmPanel({ song, voice, commit }: { song: Arrangement; voice:
     setTaps([]);
     down.current = null;
     setHeld(false);
-    if (mode === 'metro') newClock().start(bpm * speed, meter);
+    silence();
+    const c = newClock(); // também dá o som das notas no modo gravação
+    if (mode === 'metro') c.start(bpm * speed, meter);
     else if (audio.current && audioUrl) void audio.current.play();
     setPhase('tapping');
   };
   const stopAll = () => {
+    silence();
     clock.current?.stopClicks();
     audio.current?.pause();
   };

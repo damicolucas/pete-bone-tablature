@@ -72,8 +72,11 @@ export class TapClock {
     return { count: null, bar: Math.floor(beats / this.perBar) + 1, beat: (beats % this.perBar) + 1 };
   }
 
-  note(instrument: Instrument, midi: number) {
-    brassNote(this.ctx, this.out.music, instrument, midi, this.ctx.currentTime + 0.005, 0.25);
+  /** Começa uma nota que dura enquanto o dedo estiver apertado (até 8 s); devolve quem solta. */
+  hold(instrument: Instrument, midi: number): () => void {
+    void this.ctx.resume();
+    const stop = brassNote(this.ctx, this.out.music, instrument, midi, this.ctx.currentTime + 0.005, 8);
+    return () => stop(this.ctx.currentTime);
   }
 
   close() {
