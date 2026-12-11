@@ -44,13 +44,19 @@ export interface RenderOptions {
   style?: 'full' | 'compact';
   /** Rodapé com a legenda (tempo, contratempo, segura, prateleiras). Padrão: sem. */
   legend?: boolean;
+  /**
+   * Para a tela: a largura é a do cartão e a altura cresce com o conteúdo (sem encolher a letra
+   * para caber numa folha). O SVG sai com a altura usada.
+   */
+  fitHeight?: boolean;
 }
 
 export function renderCardSvg(card: CardLayout, size: CardSize = LYRE_CARD, opts: RenderOptions = {}): RenderResult {
-  const { body, noteMm } = renderCardBody(card, size, opts);
+  const { body, noteMm, height } = renderCardBody(card, size, opts);
+  const h = opts.fitHeight ? r2(height) : size.heightMm;
   const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(size.widthMm)}mm" height="${size.heightMm}mm" ` +
-    `viewBox="0 0 ${r2(size.widthMm)} ${size.heightMm}">${body}</svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(size.widthMm)}mm" height="${h}mm" ` +
+    `viewBox="0 0 ${r2(size.widthMm)} ${h}">${body}</svg>`;
   return { svg, noteMm, fits: noteMm >= MIN_NOTE_MM };
 }
 
@@ -118,25 +124,29 @@ interface Frame {
   names: boolean;
 }
 
-function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): { body: string; noteMm: number } {
+function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): { body: string; noteMm: number; height: number } {
+  if (opts.style === 'compact') return cadernoCard(card, size, opts);
   const pad = size.widthMm * 0.04;
   const w = size.widthMm - 2 * pad;
-  const metaH = size.heightMm * 0.03;
-  const bandH = size.heightMm * 0.075;
-  const formH = size.heightMm * 0.04;
-  const legendH = opts.legend ? size.heightMm * 0.045 : 0;
+  // proporções pela folha em pé; na tela (fitHeight) o cartão cresce para baixo sem mudar o cabeçalho
+  const hb = Math.min(size.heightMm, size.widthMm * (297 / 210));
+  const metaH = hb * 0.03;
+  const bandH = hb * 0.075;
+  const formH = hb * 0.04;
+  const legendH = opts.legend ? hb * 0.045 : 0;
   const top = pad * 0.6 + metaH + bandH + formH;
-  const avail = size.heightMm - top - legendH - pad * 0.8;
+  const avail = opts.fitHeight ? Infinity : size.heightMm - top - legendH - pad * 0.8;
   const nLines = card.blocks.filter((b) => b.kind === 'line').length;
   const nSecs = card.blocks.filter((b) => b.kind === 'section').length;
   const nCues = card.blocks.filter((b) => b.kind === 'cue').length;
   // linha = 1, cabeçalho de seção = 0,45 linha, frase da letra = 0,3 linha
-  const lineH = Math.min(size.heightMm * 0.11, avail / (nLines + 0.45 * nSecs + 0.3 * nCues));
+  const lineH = Math.min(hb * 0.11, avail / (nLines + 0.45 * nSecs + 0.3 * nCues));
+  const height = opts.fitHeight ? top + lineH * (nLines + 0.45 * nSecs + 0.3 * nCues) + legendH + pad * 0.8 : size.heightMm;
   // o número não pode ser mais largo que a casa de uma colcheia na linha mais apertada
   const eighthMm = Math.min(...card.blocks.filter((b): b is CardLine => b.kind === 'line').map((l) => (240 * w) / l.width), Infinity);
   const f: Frame = { pad, w, lineH, secH: lineH * 0.45, note: Math.min(lineH * 0.5, eighthMm * 1.6), names: !!opts.names };
 
-  let out = `<rect x="0" y="0" width="${r2(size.widthMm)}" height="${size.heightMm}" fill="#fff" stroke="#9b9b9b" stroke-width="0.2"/>`;
+  let out = `<rect x="0" y="0" width="${r2(size.widthMm)}" height="${r2(height)}" fill="#fff" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
   // cabeçalho: ficha técnica, faixa com música + voz, forma
   // ficha técnica: fanfarra · arranjador · versão (como nos cartões do grupo)
@@ -159,12 +169,6 @@ function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): 
   y += formH;
   out += `<line x1="0" y1="${r2(y)}" x2="${r2(size.widthMm)}" y2="${r2(y)}" stroke="#9b9b9b" stroke-width="0.2"/>`;
 
-  if (opts.style === 'compact') {
-    const c = compactBody(card, pad, y, w, size.heightMm - y - legendH - pad * 0.8, size.heightMm * 0.075, !!opts.names, size.widthMm);
-    out += c.body;
-    if (opts.legend) out += legend(size, size.heightMm - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
-    return { body: out, noteMm: c.noteMm };
-  }
   for (const b of card.blocks) {
     if (b.kind === 'section') {
       out += sectionHeader(b, pad, y, f);
@@ -178,8 +182,8 @@ function renderCardBody(card: CardLayout, size: CardSize, opts: RenderOptions): 
     }
   }
 
-  if (opts.legend) out += legend(size, size.heightMm - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
-  return { body: out, noteMm: f.note };
+  if (opts.legend) out += legend(size, height - legendH, legendH, pad, card.instrument === 'trompete' ? 6 : 5);
+  return { body: out, noteMm: f.note, height };
 }
 
 /** Frase da letra no fim da seção, em itálico, alinhada à direita (como na HONK). */
@@ -266,218 +270,192 @@ function line(l: CardLine, x0: number, y: number, f: Frame): string {
   return out;
 }
 
-/* ---- resumida (jeito dos cadernos) -------------------------------- */
+/* ---- resumida: igual ao caderno da fanfarra ---------------------- */
 
-type Tok =
-  | { kind: 'note'; at: number; w: number; noteId: string; options: (Fingering | null)[]; names: string[] }
-  | { kind: 'hold'; at: number; w: number }
-  | { kind: 'rest'; at: number }
-  | { kind: 'bar'; at: number; style: BarlineStyle }
-  | { kind: 'label'; at: number; text: string };
+const INSTR_TAG: Record<string, string> = { trombone: 'trBone', trompete: 'trPete' };
 
-/** Medidas em "corpos" do número (1 = tamanho da fonte). */
-const C = { digit: 0.56, join: 0.06, beat: 0.42, bar: 0.34, restW: 0.3 };
+type PTok =
+  | { kind: 'note'; noteId: string; options: (Fingering | null)[]; names: string[]; w: number }
+  | { kind: 'sep'; text: string; w: number }
+  | { kind: 'mark'; text: string; w: number };
 
-function noteWidth(n: number): number {
-  return n > 1 ? (n * C.digit + (n - 1) * 0.28) * ALT_SCALE : C.digit;
+/** Largura (em corpos) do texto entre os números, na fonte condensada. */
+function sepWidth(t: string): number {
+  if (t === ' ') return 0.5;
+  let w = 0;
+  for (const ch of t) w += ch === ' ' ? 0.3 : ch === '.' ? 0.2 : ch === '-' ? 0.34 : ch === '~' ? 0.46 : ch === '/' ? 0.3 : 0.48;
+  return w;
 }
+const DIGIT_W = 0.5;
+const noteW = (n: number) => (n > 1 ? (n * DIGIT_W + (n - 1) * 0.28) * ALT_SCALE : DIGIT_W);
+
+type PSection = { head: CardSectionHeader; rows: PTok[][]; cue?: string };
 
 /**
- * Uma linha do cartão vira uma fila de números: notas do mesmo tempo juntas,
- * um espaço a cada tempo novo, traço nas notas de 2 tempos ou mais, ponto nos tempos vazios.
+ * As linhas da seção como no papel. Com o jeito do caderno guardado (`written`), cada linha e
+ * cada separador saem iguais ao caderno; sem ele (música feita no app), uma linha do cartão vira
+ * uma linha, os números do mesmo tempo ficam juntos e a nota longa ganha "...".
  */
-export function compactTokens(l: CardLine): { width: number; toks: Tok[] } {
-  const beats = l.items.filter((i): i is Extract<LineItem, { kind: 'dot' }> => i.kind === 'dot' && i.big).map((i) => i.x);
-  const beatLen = beats.length > 1 ? beats[1]! - beats[0]! : 480;
-  const beatOf = (x: number) => {
-    let k = -1;
-    for (const b of beats) if (b <= x) k++;
-    return k;
-  };
-  const notes = l.items.filter((i): i is Extract<LineItem, { kind: 'note' }> => i.kind === 'note');
-  const holds = l.items.filter((i): i is Extract<LineItem, { kind: 'hold' }> => i.kind === 'hold');
-  // quanto cada tempo está ocupado (nota começando ou soando)
-  const busy = new Set<number>();
-  for (const n of notes) busy.add(beatOf(n.x));
-  for (const h of holds) for (let k = beatOf(h.x0); k <= beatOf(Math.max(h.x0, h.x1 - 1)); k++) busy.add(k);
-  const events = [
-    ...l.items.filter((i): i is Extract<LineItem, { kind: 'barline' }> => i.kind === 'barline').map((b) => ({ x: b.x, o: 0, it: b as LineItem })),
-    ...l.items.filter((i): i is Extract<LineItem, { kind: 'bracket' }> => i.kind === 'bracket').map((b) => ({ x: b.x0, o: 1, it: b as LineItem })),
-    ...notes.map((n) => ({ x: n.x, o: 2, it: n as LineItem })),
-    ...beats.filter((b) => !busy.has(beatOf(b))).map((b) => ({ x: b, o: 2, it: { kind: 'dot', x: b, big: true } as LineItem })),
-  ].sort((a, b) => a.x - b.x || a.o - b.o);
-  const toks: Tok[] = [];
-  let at = 0;
-  let lastBeat: number | null = null;
-  let started = false;
-  for (const { it } of events) {
-    if (it.kind === 'barline') {
-      // a barra do começo da linha só aparece se não é simples (ritornelo)
-      if (!started && it.style === 'single') continue;
-      at += started ? C.bar : 0;
-      toks.push({ kind: 'bar', at, style: it.style });
-      at += C.bar;
-      lastBeat = null;
-      started = true;
-      continue;
-    }
-    if (it.kind === 'bracket') {
-      toks.push({ kind: 'label', at, text: it.label });
-      continue;
-    }
-    if (it.kind !== 'note' && it.kind !== 'dot') continue;
-    const b = beatOf(it.x);
-    const prev = toks.at(-1);
-    const wide = prev?.kind === 'note' && prev.options.length > 1;
-    if (lastBeat !== null) at += b === lastBeat ? (wide || (it.kind === 'note' && it.options.length > 1) ? 0.22 : C.join) : C.beat;
-    lastBeat = b;
-    started = true;
-    if (it.kind === 'dot') {
-      toks.push({ kind: 'rest', at });
-      at += C.restW;
-      continue;
-    }
-    const w = noteWidth(it.options.length);
-    toks.push({ kind: 'note', at, w, noteId: it.noteId, options: it.options, names: it.names });
-    at += w;
-    // nota de 2 tempos ou mais: traço curto, maior quanto mais longa (até 3 corpos)
-    const h = holds.filter((x) => x.noteId === it.noteId).reduce((m, x) => m + (x.x1 - x.x0), 0);
-    const len = h / beatLen;
-    if (len >= 1.5) {
-      const dw = Math.min(3, 0.45 * len);
-      at += C.join * 2;
-      toks.push({ kind: 'hold', at, w: dw });
-      at += dw;
-    }
-  }
-  return { width: at, toks };
-}
-
-type Chunk = { width: number; toks: Tok[] };
-
-/** Corta a fila da seção em compassos (cada pedaço termina numa barra), com posições relativas. */
-function chunks(lines: { width: number; toks: Tok[] }[]): Chunk[] {
-  const out: Chunk[] = [];
-  let cur: Tok[] = [];
-  let from = 0;
-  const close = (end: number) => {
-    if (cur.length) out.push({ width: end - from, toks: cur.map((t) => ({ ...t, at: t.at - from })) });
-    cur = [];
-  };
-  for (const l of lines) {
-    from = l.toks[0]?.at ?? 0;
-    for (const t of l.toks) {
-      if (t.kind === 'bar') {
-        cur.push(t);
-        close(t.at + C.bar * 0.2);
-        from = t.at + C.bar;
-        continue;
-      }
-      cur.push(t);
-    }
-    close(l.width);
-  }
-  return out.filter((c) => c.toks.some((t) => t.kind !== 'bar'));
-}
-
-/** Resumida: os compassos de cada seção correm em linhas, com o maior número que couber no cartão. */
-function compactBody(card: CardLayout, x0: number, y0: number, w: number, h: number, maxFs: number, names: boolean, cardW: number): { body: string; noteMm: number } {
-  type Sec = { head: CardSectionHeader; chunks: Chunk[]; cue?: CardCue };
-  const secs: Sec[] = [];
-  let pending: { width: number; toks: Tok[] }[] = [];
+function paperSections(card: CardLayout): PSection[] {
+  const secs: PSection[] = [];
+  let lines: CardLine[] = [];
   const flush = () => {
-    const last = secs.at(-1);
-    if (last) last.chunks.push(...chunks(pending));
-    pending = [];
+    const sec = secs.at(-1);
+    if (!sec || !lines.length) return;
+    const notes = lines.flatMap((l) => l.items.filter((i) => i.kind === 'note'));
+    const paper = notes.some((n) => n.kind === 'note' && n.written?.lineEnd);
+    const rows: PTok[][] = [[]];
+    const push = (t: PTok) => rows.at(-1)!.push(t);
+    for (const l of lines) {
+      if (!paper && rows.at(-1)!.length) rows.push([]);
+      const beats = l.items.filter((i): i is Extract<LineItem, { kind: 'dot' }> => i.kind === 'dot' && i.big).map((i) => i.x);
+      const beatLen = beats.length > 1 ? beats[1]! - beats[0]! : 480;
+      const beatOf = (x: number) => beats.filter((b) => b <= x).length;
+      type NB = Extract<LineItem, { kind: 'note' } | { kind: 'bracket' }>;
+      const pos = (i: NB) => (i.kind === 'note' ? i.x : i.x0);
+      const items = l.items.filter((i): i is NB => i.kind === 'note' || i.kind === 'bracket').sort((a, b) => pos(a) - pos(b));
+      items.forEach((it, k) => {
+        if (it.kind === 'bracket') {
+          push({ kind: 'mark', text: it.label, w: sepWidth(it.label) * 0.7 + 0.15 });
+          return;
+        }
+        if (it.kind !== 'note') return;
+        push({ kind: 'note', noteId: it.noteId, options: it.options, names: it.names, w: noteW(it.options.length) });
+        let after: string;
+        if (paper) {
+          if (it.written?.lineEnd) {
+            rows.push([]);
+            return;
+          }
+          after = it.written?.after ?? '';
+        } else {
+          const next = items.slice(k + 1).find((x) => x.kind === 'note');
+          if (!next || next.kind !== 'note') return;
+          after = (it.dur >= beatLen * 1.5 ? '...' : '') + (beatOf(next.x) !== beatOf(it.x) || it.dur >= beatLen * 1.5 ? ' ' : '');
+        }
+        if (after) push({ kind: 'sep', text: after, w: sepWidth(after) });
+      });
+    }
+    // linhas a/b: cada linha do papel com opções vira duas (ou mais), uma embaixo da outra,
+    // cada uma com a sua opção — cada músico segue a dele até o fim do trecho
+    const split: PTok[][] = [];
+    for (const r of rows) {
+      const k = Math.max(1, ...r.map((t) => (t.kind === 'note' ? t.options.length : 1)));
+      if (k === 1) split.push(r);
+      else
+        for (let o = 0; o < k; o++)
+          split.push(r.map((t) => (t.kind === 'note' ? { ...t, options: [t.options[o] ?? t.options[0]!], names: [t.names[o] ?? t.names[0]!], w: DIGIT_W } : t)));
+    }
+    rows.splice(0, rows.length, ...split);
+    // separador sobrando no fim da linha não ocupa espaço
+    sec.rows = rows
+      .map((r) => {
+        while (r.length && r.at(-1)!.kind === 'sep') r.pop();
+        return r;
+      })
+      .filter((r) => r.length);
+    lines = [];
   };
   for (const b of card.blocks) {
     if (b.kind === 'section') {
       flush();
-      secs.push({ head: b, chunks: [] });
+      secs.push({ head: b, rows: [] });
     } else if (b.kind === 'cue') {
       flush();
-      if (secs.at(-1)) secs.at(-1)!.cue = b;
-    } else pending.push(compactTokens(b));
+      if (secs.at(-1)) secs.at(-1)!.cue = b.text;
+    } else lines.push(b);
   }
   flush();
-  const gapEm = 0.55;
-  const flow = (fs: number) =>
-    secs.map((sc) => {
-      const rows: Chunk[][] = [[]];
-      let used = 0;
-      for (const c of sc.chunks) {
-        const need = (rows.at(-1)!.length ? gapEm : 0) + c.width;
-        if (rows.at(-1)!.length && (used + need) * fs > w) {
-          rows.push([]);
-          used = 0;
-        }
-        used += (rows.at(-1)!.length ? gapEm : 0) + c.width;
-        rows.at(-1)!.push(c);
-      }
-      return rows.filter((r) => r.length);
-    });
-  const height = (fs: number, rows: Chunk[][][]) => rows.reduce((m, r, i) => m + fs * 1.05 + r.length * fs * 1.45 + (secs[i]!.cue ? fs * 0.55 : 0), 0);
-  let fs = maxFs;
-  let rows = flow(fs);
-  while (fs > 1 && height(fs, rows) > h) {
-    fs *= 0.96;
-    rows = flow(fs);
-  }
-  const f: Frame = { pad: x0, w, lineH: fs * 1.45, secH: fs * 1.05, note: fs, names };
-  let out = '';
-  let y = y0 + fs * 0.15;
-  secs.forEach((sc, i) => {
-    out += sectionHeader(sc.head, x0, y, { ...f, secH: fs * 1.05 });
-    y += fs * 1.05;
-    for (const r of rows[i]!) {
-      let at = 0;
-      const toks: Tok[] = [];
-      r.forEach((c, k) => {
-        if (k) at += gapEm;
-        for (const t of c.toks) toks.push({ ...t, at: at + t.at });
-        at += c.width;
-      });
-      out += compactRow(toks, x0, y, fs, names);
-      y += fs * 1.45;
-    }
-    if (sc.cue) {
-      out += text(cardW - x0, y + fs * 0.35, `“${sc.cue.text}”`, fs * 0.32, { anchor: 'end', family: UI, fill: '#333' });
-      y += fs * 0.55;
-    }
-  });
-  return { body: out, noteMm: fs };
+  return secs;
 }
 
-function compactRow(toks: Tok[], x0: number, y: number, fs: number, names: boolean): string {
-  const X = (u: number) => x0 + u * fs;
-  const base = y + fs * 1.12;
-  let out = '';
-  for (const t of toks) {
-    switch (t.kind) {
-      case 'note': {
-        const label = names ? (new Set(t.names).size === 1 ? t.names[0]! : t.names.join('/')) : '';
-        const nameSvg = label ? text(X(t.at + t.w / 2), base - fs * 0.9, label, fs * 0.28, { anchor: 'middle', family: UI, weight: 600, fill: '#1f5fbf' }) : '';
-        out += `<g data-note="${esc(t.noteId)}">${nameSvg}${noteGlyphs(X(t.at), X(t.at + t.w / 2), base, t.options, fs)}</g>`;
-        break;
+/** Cartão inteiro no formato do caderno da gerência (cabeçalho cinza, linhas do papel, caixa da seção à direita). */
+function cadernoCard(card: CardLayout, size: CardSize, opts: RenderOptions): { body: string; noteMm: number; height: number } {
+  const W = size.widthMm;
+  // proporções do cabeçalho pela folha (A4 em pé), mesmo quando o cartão cresce para baixo na tela
+  const hb = Math.min(size.heightMm, W * (297 / 210));
+  const m = W * 0.045;
+  const metaH = hb * 0.032;
+  const bandH = hb * 0.072;
+  const formH = hb * 0.036;
+  const bw = W - 2 * m;
+  let out = `<rect x="0" y="0" width="${r2(W)}" height="${r2(size.heightMm)}" fill="#fff"/>`;
+  const credit = [card.ensemble ?? 'Bocas Malditas', card.arranger && `Arranjo: ${card.arranger}`].filter(Boolean).join(' - ');
+  let y = m * 0.5;
+  out += text(W / 2, y + metaH * 0.72, credit, metaH * 0.62, { anchor: 'middle', family: UI, fill: '#222' });
+  y += metaH;
+  const boxTop = y;
+  // faixa cinza: logo, título, instrumento
+  out += `<rect x="${r2(m)}" y="${r2(y)}" width="${r2(bw)}" height="${r2(bandH)}" fill="#c9c9c9"/>`;
+  const logo = bandH * 0.34;
+  out += text(m + bw * 0.03, y + bandH * 0.44, 'BOCAS', logo, { family: FONT, weight: 800, fill: '#a3a3a3' });
+  out += text(m + bw * 0.03, y + bandH * 0.44 + logo * 0.92, 'MALDITAS', logo * 0.66, { family: FONT, weight: 800, fill: '#a3a3a3' });
+  const tag = /^(trombone|trompete)( \d+)?$/i.test(card.voiceName) ? `(${INSTR_TAG[card.instrument]}${card.voiceName.replace(/^\D+/, '')})` : `(${card.voiceName})`;
+  out += text(m + bw * 0.97, y + bandH * 0.42, tag, bandH * 0.24, { anchor: 'end', family: FONT, weight: 700 });
+  out += text(m + bw * 0.5, y + bandH * 0.74, card.title.toUpperCase(), bandH * 0.6, { anchor: 'middle', family: FONT, weight: 800, fit: bw * 0.56 });
+  y += bandH;
+  const form = card.formLabel.startsWith('||') ? card.formLabel : `|| ${card.formLabel}`;
+  out += text(m + bw * 0.025, y + formH * 0.68, `Forma: ${form}`, formH * 0.5, { family: UI, weight: 700, fit: bw * (card.entry ? 0.7 : 0.95) });
+  if (card.entry) out += text(m + bw * 0.975, y + formH * 0.68, `Ent: ${card.entry}`, formH * 0.5, { anchor: 'end', family: UI, weight: 700 });
+  y += formH;
+  out += `<line x1="${r2(m)}" y1="${r2(y)}" x2="${r2(m + bw)}" y2="${r2(y)}" stroke="#777" stroke-width="0.2"/>`;
+  const bodyTop = y;
+  const footH = metaH * 1.1;
+
+  // corpo: linhas do papel; caixa da seção à direita
+  const secs = paperSections(card);
+  const px = m + bw * 0.025;
+  const innerW = bw * 0.95;
+  const label = Math.max(1.3, ...secs.map((s) => s.head.name.length * 0.42 + 0.5));
+  const widest = Math.max(4, ...secs.flatMap((s) => s.rows.map((r) => r.reduce((a, t) => a + t.w, 0))));
+  const ROW = 1.3;
+  const em = (s: PSection) => Math.max(s.rows.length, s.head.times > 1 ? 1.5 : 1) * ROW + (s.cue ? 0.42 : 0) + 0.32;
+  const totalEm = secs.reduce((a, s) => a + em(s), 0.15);
+  const maxFs = hb * 0.058;
+  const fsW = innerW / (widest + label + 0.4);
+  const availH = opts.fitHeight ? Infinity : size.heightMm - bodyTop - footH - m * 0.5;
+  const fs = Math.max(0.5, Math.min(maxFs, fsW, availH / totalEm));
+  y = bodyTop + fs * 0.12;
+  for (const s of secs) {
+    const top = y;
+    // caixa com o nome da seção e "x2" embaixo, em cinza
+    const boxH = Math.max(fs * 0.62, hb * 0.03);
+    const boxW = Math.max(boxH, s.head.name.length * boxH * 0.5 + boxH * 0.4);
+    const bx = px + innerW - boxW;
+    const by = top + fs * 0.32;
+    out += `<rect x="${r2(bx)}" y="${r2(by)}" width="${r2(boxW)}" height="${r2(boxH)}" fill="none" stroke="${INK}" stroke-width="${r2(fs * 0.035)}"/>`;
+    out += text(bx + boxW / 2, by + boxH * 0.78, s.head.name, boxH * 0.72, { anchor: 'middle', family: UI, weight: 800 });
+    if (s.head.times > 1) out += text(bx + boxW / 2, by + boxH * 1.75, `x${s.head.times}`, boxH * 0.62, { anchor: 'middle', family: UI, fill: '#666' });
+    for (const r of s.rows) {
+      const base = y + fs * 1.02;
+      let x = px;
+      for (const t of r) {
+        if (t.kind === 'note') {
+          const lab = opts.names ? (new Set(t.names).size === 1 ? t.names[0]! : t.names.join('/')) : '';
+          const nameSvg = lab ? text(x + (t.w * fs) / 2, base - fs * 0.86, lab, fs * 0.26, { anchor: 'middle', family: UI, weight: 600, fill: '#1f5fbf' }) : '';
+          out += `<g data-note="${esc(t.noteId)}">${nameSvg}${noteGlyphs(x, x + (t.w * fs) / 2, base, t.options, fs)}</g>`;
+        } else if (t.kind === 'sep') {
+          if (t.text.trim()) out += text(x + (t.w * fs) / 2, base, t.text.trim(), fs * 0.92, { anchor: 'middle', family: FONT, weight: 500 });
+        } else out += text(x, base - fs * 0.62, t.text, fs * 0.34, { family: UI, weight: 700 });
+        x += t.w * fs;
       }
-      case 'hold':
-        out += `<line x1="${r2(X(t.at))}" y1="${r2(base - fs * 0.3)}" x2="${r2(X(t.at + t.w))}" y2="${r2(base - fs * 0.3)}" stroke="${INK}" stroke-width="${r2(fs * 0.07)}"/>`;
-        break;
-      case 'rest':
-        out += `<circle cx="${r2(X(t.at + C.restW / 2))}" cy="${r2(base - fs * 0.3)}" r="${r2(fs * 0.06)}" fill="${SOFT}"/>`;
-        break;
-      case 'bar':
-        out +=
-          t.style === 'single'
-            ? `<line x1="${r2(X(t.at))}" y1="${r2(base - fs * 0.78)}" x2="${r2(X(t.at))}" y2="${r2(base + fs * 0.08)}" stroke="#b9bcb7" stroke-width="${r2(fs * 0.035)}"/>`
-            : barline(X(t.at), base - fs * 0.82, base + fs * 0.1, t.style, fs * 0.035, fs * 1.1);
-        break;
-      case 'label':
-        out += text(X(t.at), base - fs * 0.92, t.text, fs * 0.3, { family: UI, weight: 700 });
-        break;
+      y += fs * ROW;
     }
+    if (s.rows.length < (s.head.times > 1 ? 1.5 : 1)) y = top + fs * ROW * (s.head.times > 1 ? 1.5 : 1);
+    if (s.cue) {
+      out += text(px + innerW, y + fs * 0.22, `“${s.cue}”`, fs * 0.3, { anchor: 'end', family: UI, fill: '#333' });
+      y += fs * 0.42;
+    }
+    y += fs * 0.12;
+    out += `<line x1="${r2(px)}" y1="${r2(y)}" x2="${r2(px + innerW)}" y2="${r2(y)}" stroke="#555" stroke-width="${r2(Math.max(0.15, fs * 0.025))}"/>`;
+    y += fs * 0.2;
   }
-  return out;
+  const boxBottom = opts.fitHeight ? y + m * 0.4 : size.heightMm - footH - m * 0.5;
+  out += `<rect x="${r2(m)}" y="${r2(boxTop)}" width="${r2(bw)}" height="${r2(boxBottom - boxTop)}" fill="none" stroke="#555" stroke-width="0.25"/>`;
+  out += text(W / 2, boxBottom + footH * 0.78, credit, metaH * 0.62, { anchor: 'middle', family: UI, fill: '#222' });
+  const height = boxBottom + footH + m * 0.3;
+  if (opts.fitHeight) out = out.replace(`height="${r2(size.heightMm)}" fill="#fff"`, `height="${r2(height)}" fill="#fff"`);
+  return { body: out, noteMm: fs, height };
 }
 
 /** Traço começa logo depois do número (ou do grupo a/b). */

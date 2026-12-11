@@ -17,6 +17,8 @@ export interface DraftNote {
   alternatives?: Fingering[];
   /** Tempos a mais segurando (“...” no papel). */
   holdBeats?: number;
+  /** Texto escrito entre este número e o próximo na linha ("", " ", "-", "..."). */
+  after?: string;
 }
 
 export interface DraftSection {
@@ -204,9 +206,13 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
           pitch: cell.concert,
           fingering: dn.fingering,
           ...(alts.length && alts.every((a) => a !== undefined) ? { alternatives: alts as number[], altFingerings: dn.alternatives! } : {}),
+          ...(dn.after !== undefined ? { written: { after: dn.after } } : {}),
         });
         t += dur;
       }
+      // fim da linha do papel
+      const lastNote = voice.notes.at(-1);
+      if (line.length && lastNote && bars.slice(first).some((b) => b.id === lastNote.bar)) lastNote.written = { ...lastNote.written, lineEnd: true };
       // a nota segurada no fim da linha ocupa os compassos seguintes: a próxima linha começa depois dela
       while (bars.length < first + Math.ceil(t / barLen)) bars.push({ id: id('b') });
       if (!line.length || bars.length === first) bars.push({ id: id('b') });
@@ -431,6 +437,51 @@ export function tapLatency(taps: number[], clicks: number[]): number | null {
     .sort((a, b) => a - b);
   if (offs.length < 4) return null;
   return offs[Math.floor(offs.length / 2)]!;
+}
+
+/**
+ * Copia o jeito do papel (`written`) de uma voz tirada do caderno para as notas de outro arranjo
+ * com as mesmas notas — ex.: a música da biblioteca, que ganhou ritmo depois. Casa pela sequência
+ * de alturas (a maior subsequência comum), então nota a mais ou a menos não desalinha o resto.
+ * Não muda nota, ritmo nem compasso.
+ */
+export function attachWritten(
+  target: Arrangement,
+  targetVoiceId: string,
+  paper: Arrangement,
+  paperVoiceId: string,
+): { arrangement: Arrangement; matched: number; total: number; paperTotal: number } {
+  const tv = target.voices.find((v) => v.id === targetVoiceId);
+  const pv = paper.voices.find((v) => v.id === paperVoiceId);
+  if (!tv || !pv) return { arrangement: target, matched: 0, total: tv?.notes.length ?? 0, paperTotal: pv?.notes.length ?? 0 };
+  const a = notesInOrder(target, tv);
+  const b = notesInOrder(paper, pv);
+  const n = a.length;
+  const m = b.length;
+  // LCS por altura (tabela de tamanhos, de trás para frente)
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--)
+    for (let j = m - 1; j >= 0; j--) L[i]![j] = a[i]!.pitch === b[j]!.pitch ? L[i + 1]![j + 1]! + 1 : Math.max(L[i + 1]![j]!, L[i]![j + 1]!);
+  const map = new Map<string, NoteEvent>();
+  for (let i = 0, j = 0; i < n && j < m; ) {
+    if (a[i]!.pitch === b[j]!.pitch && L[i]![j] === L[i + 1]![j + 1]! + 1) {
+      map.set(a[i]!.id, b[j]!);
+      i++;
+      j++;
+    } else if (L[i + 1]![j]! >= L[i]![j + 1]!) i++;
+    else j++;
+  }
+  const notes = tv.notes.map((x) => {
+    const p = map.get(x.id);
+    const { written: _old, ...rest } = x;
+    return p?.written ? { ...rest, written: { ...p.written } } : rest;
+  });
+  return {
+    arrangement: { ...target, voices: target.voices.map((v) => (v.id === tv.id ? { ...v, notes } : v)) },
+    matched: map.size,
+    total: n,
+    paperTotal: m,
+  };
 }
 
 /** Notas de uma seção na ordem do papel: corpo, depois 1ª e 2ª casa (é a ordem da marcação do ritmo). */

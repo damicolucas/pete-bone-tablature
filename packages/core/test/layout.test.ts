@@ -121,3 +121,19 @@ describe('forma no cabeçalho do cartão', () => {
     expect(layoutCard(a, a.voices[0]!.id).formLabel).toBe('A | B | A 1x ||');
   });
 });
+
+describe('cartão na tela', () => {
+  it('tela estreita: menos compassos por linha, nunca menos que 1 nem mais que no impresso', async () => {
+    const { screenBarsPerLine } = await import('../src');
+    const arr = loadTurma();
+    const wide = screenBarsPerLine(arr, 100000);
+    const narrow = screenBarsPerLine(arr, 2000);
+    const tiny = screenBarsPerLine(arr, 10);
+    for (const s of arr.sections) {
+      expect(wide[s.id]).toBeGreaterThanOrEqual(narrow[s.id]!);
+      expect(tiny[s.id]).toBe(1);
+    }
+    // 2/4 (960 por compasso): cabem 2 em 2000
+    expect(Object.values(narrow).every((n) => n <= 2)).toBe(true);
+  });
+});

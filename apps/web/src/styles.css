@@ -409,7 +409,14 @@ input.title-input:hover, input.title-input:focus { border-bottom-color: var(--fa
 .sources > summary::-webkit-details-marker { display: none; }
 .sources > summary h2::after { content: ''; display: inline-block; width: 8px; height: 8px; margin-left: 10px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); vertical-align: 0.15em; }
 .sources[open] > summary h2::after { transform: rotate(45deg); vertical-align: 0.3em; }
-.sources[open] { gap: 10px; }
+.sources[open] { gap: 12px; }
+.sources > * + * { margin-top: 0; }
+.src-add + .sub-form, .src-list + .src-add { margin-top: 6px; }
+/* endereço longo quebra em qualquer ponto em vez de alargar a tela */
+.src-list .grow { min-width: 0; }
+.src-list strong, .sources .ok, .sources .error, .sources .hint { overflow-wrap: anywhere; word-wrap: break-word; word-break: break-word; }
+.src-list strong { display: block; word-break: break-all; }
+.sub-form input, .sub-form select { width: 100%; min-width: 0; max-width: 100%; }
 .src-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .src-list li { display: flex; gap: 10px 12px; align-items: center; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--panel); }
 .src-list .grow { flex: 1 1 180px; }
@@ -527,6 +534,10 @@ button.big { padding: 16px; font-size: 18px; }
   .ed-top { -webkit-flex-wrap: nowrap; flex-wrap: nowrap; -webkit-align-items: flex-end; align-items: flex-end; }
   .ed-top > * + * { margin-left: 8px; }
   .sub-card, .sec-row { display: block; }
+  .sources[open] > * + * { margin-top: 12px; }
+  .src-list li + li { margin-top: 8px; }
+  .sub-form > * { margin: 0 0 10px 0; width: 100%; }
+  .src-list .grow { -webkit-flex: 1 1 0; flex: 1 1 0; min-width: 0; }
   .sub-card > * + * { margin-top: 10px; }
   .toolbar, .action-row, .row, .inline-form, .add-row, .print-opts, .callout, .confirm-bar, .page-sub { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-flex-wrap: wrap; flex-wrap: wrap; -webkit-align-items: center; align-items: center; }
   .toolbar > *, .action-row > *, .row > *, .inline-form > *, .add-row > *, .print-opts > *, .callout > *, .confirm-bar > * { margin: 0 10px 10px 0; }

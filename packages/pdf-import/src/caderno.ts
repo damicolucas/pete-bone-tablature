@@ -45,6 +45,21 @@ function text(gs: Glyph[]): string {
 }
 
 const DIGIT = /[1-7]/;
+
+/** Texto entre dois números da mesma linha, com um espaço onde há vão. Sem próximo número: nada. */
+function between(gs: Glyph[], from: number, to: number | undefined): string | undefined {
+  if (to === undefined) return undefined;
+  let s = '';
+  for (let k = from + 1; k <= to; k++) {
+    const prev = gs[k - 1]!;
+    const g = gs[k]!;
+    if (g.x - (prev.x + prev.w) > g.size * 0.18) s += ' ';
+    if (k < to) s += g.ch;
+  }
+  // "2-2...2-1" colado no papel: as reticências ficam soltas, como na leitura
+  const t = s.replace(/\s+/g, ' ').replace(/\.\.\.|…/g, '...');
+  return t === '...' ? ' ... ' : t;
+}
 const LETTER = /[A-G]/;
 
 export interface CadernoRead {
@@ -160,7 +175,7 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
   // linhas de nomes e de números
   const content = noteRowsAll.filter((r) => r.y > headerEnd && r.size > 18);
   const accidentals = page.glyphs.filter((g) => /[♭♯#]/.test(g.ch) && !isNoteFont(g) && g.y > headerEnd);
-  type Line = { y: number; size: number; notes: { f: Fingering; x: number; slashBefore: boolean; hold: number }[]; repeat: number; names?: string[] };
+  type Line = { y: number; size: number; notes: { f: Fingering; x: number; slashBefore: boolean; hold: number; after?: string }[]; repeat: number; names?: string[] };
   const lines: Line[] = [];
   let pendingNames: { y: number; names: string[] } | null = null;
   const letterRows: { y: number; size: number; glyphs: Glyph[]; names: string[]; repeat: number }[] = [];
@@ -177,6 +192,7 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     }
     if (!digits.length) continue;
     const notes: Line['notes'] = [];
+    const at: number[] = [];
     let slash = false;
     let dots = 0;
     core.forEach((g, k) => {
@@ -199,8 +215,11 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
       dots = 0;
       if (!DIGIT.test(g.ch) || g.size < r.size * 0.75) return;
       notes.push({ f: { position: Number(g.ch) as Position, embouchure: shelfOf(g, page.segments) }, x: g.x, slashBefore: slash, hold: 0 });
+      at.push(k);
       slash = false;
     });
+    // o que está escrito entre um número e o próximo ("", " ", "-", "...", "~"), para a resumida sair igual ao papel
+    notes.forEach((n, i) => (n.after = between(core, at[i]!, at[i + 1])));
     const names = pendingNames && r.y - pendingNames.y < r.size * 1.8 ? pendingNames.names : undefined;
     pendingNames = null;
     lines.push({ y: r.y, size: r.size, notes, repeat, ...(names ? { names } : {}) });
@@ -221,6 +240,11 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
         const cell = cands.find((c) => !c.alt) ?? cands[0];
         if (!cell) return void missing++;
         notes.push({ f: { position: cell.position, embouchure: cell.embouchure }, x: g.x, slashBefore: false, hold: 0 });
+      });
+      notes.forEach((n, i) => {
+        const next = notes[i + 1];
+        const g = lr.glyphs.find((x) => x.x === n.x);
+        if (g && next) n.after = next.x - (g.x + g.w) > g.size * 0.18 ? ' ' : '';
       });
       lines.push({ y: lr.y, size: lr.size, notes, repeat: lr.repeat });
     }
@@ -285,9 +309,12 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
     for (const n of l.notes) {
       if (n.slashBefore && draft.length) {
         draft.at(-1)!.alternatives = [...(draft.at(-1)!.alternatives ?? []), n.f];
+        // "2/6 4": o que vem depois é o que está depois da última opção
+        if (n.after !== undefined) draft.at(-1)!.after = n.after;
+        else delete draft.at(-1)!.after;
         continue;
       }
-      draft.push({ fingering: n.f, ...(n.hold ? { holdBeats: n.hold } : {}) });
+      draft.push({ fingering: n.f, ...(n.hold ? { holdBeats: n.hold } : {}), ...(n.after !== undefined ? { after: n.after } : {}) });
     }
     if (l.names && instrument) mismatches += crossCheck(l.names, l.notes, instrument);
     if (inline.length) {

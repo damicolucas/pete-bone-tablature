@@ -2,7 +2,7 @@ import { toFingering } from './fingering';
 import { cellAt, cellsFor, TRANSPOSE, type Cell } from './instruments';
 import { pitchClassName } from './pitch';
 import { meterLabel, pulses, resolveBars, type ResolvedBar } from './meter';
-import type { Arrangement, Bar, Fingering, Instrument, NoteEvent, Ticks, Voice } from './types';
+import type { Arrangement, Bar, Fingering, Instrument, NoteEvent, Ticks, Voice, Written } from './types';
 
 /** Subdivisão desenhada na régua (colcheia). */
 const SUB: Ticks = 240;
@@ -20,7 +20,19 @@ export type LineItem =
    * `slot` = espaço da casa da nota (até a próxima nota ou o fim do compasso, no máximo uma colcheia).
    * O desenho centraliza o número na casa e o diminui quando a casa é estreita (semicolcheias, quiálteras).
    */
-  | { kind: 'note'; x: Ticks; slot: Ticks; noteId: string; options: (Fingering | null)[]; /** Nome da nota escrita de cada opção ("Sib"), para quem está aprendendo. */ names: string[] }
+  | {
+      kind: 'note';
+      x: Ticks;
+      slot: Ticks;
+      noteId: string;
+      options: (Fingering | null)[];
+      /** Nome da nota escrita de cada opção ("Sib"), para quem está aprendendo. */
+      names: string[];
+      /** Como está no caderno (separador depois, fim de linha), quando a música veio de um. */
+      written?: Written;
+      /** Duração (para a versão resumida marcar nota longa quando não há caderno). */
+      dur: Ticks;
+    }
   | { kind: 'hold'; x0: Ticks; x1: Ticks; noteId: string }
   | { kind: 'bracket'; x0: Ticks; x1: Ticks; label: string };
 
@@ -70,6 +82,26 @@ export interface CardLayout {
 export interface CardOptions {
   /** Compassos por linha, por id de seção. Padrão: pela fórmula (ver `defaultBarsPerLine`). */
   barsPerLine?: Record<string, number>;
+}
+
+/**
+ * Compassos por linha para ler na tela: no máximo `maxTicks` por linha (contando a anacruse),
+ * nunca mais que no cartão impresso e nunca menos que 1. Tela estreita → menos compassos por linha.
+ */
+export function screenBarsPerLine(arr: Arrangement, maxTicks: Ticks): Record<string, number> {
+  const resolved = resolveBars(arr);
+  const out: Record<string, number> = {};
+  for (const s of arr.sections) {
+    let i = 0;
+    let pickup = 0;
+    while (s.bars[i]?.pickup) pickup += resolved.get(s.bars[i++]!.id)?.length ?? 0;
+    const first = resolved.get(s.bars[i]?.id ?? s.bars[0]?.id ?? '');
+    if (!first) continue;
+    const pulse = pulses(first.meter).ticks;
+    const room = maxTicks - (pickup ? Math.max(pulse, pickup) : 0);
+    out[s.id] = Math.max(1, Math.min(defaultBarsPerLine(first), Math.floor(room / first.length)));
+  }
+  return out;
 }
 
 /**
@@ -294,7 +326,7 @@ function placeNotes(
     const x = x0 + n.start;
     const next = list[i + 1]?.start ?? barLength;
     const slot = Math.max(1, Math.min(SUB, next - n.start, barLength - n.start));
-    items.push({ kind: 'note', x, slot, noteId: n.id, options, names });
+    items.push({ kind: 'note', x, slot, noteId: n.id, options, names, dur: n.dur, ...(n.written ? { written: n.written } : {}) });
     if (n.dur > SUB) {
       const end = x + n.dur;
       items.push({ kind: 'hold', x0: x, x1: Math.min(end, lineWidth), noteId: n.id });

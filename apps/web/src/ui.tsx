@@ -1,5 +1,5 @@
 import type { Fingering } from '@pbtab/core';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 /** Número da posição com a embocadura na formatação do grupo (como no cartão). */
 export function Digit({ f, small }: { f: Fingering | null | undefined; small?: boolean }) {
@@ -171,4 +171,27 @@ export function MenuItem({ icon, children, onClick, danger }: { icon: IconName; 
       <span>{children}</span>
     </button>
   );
+}
+
+/** Largura (px) de um elemento, atualizada quando a tela muda. Sem ResizeObserver (navegadores antigos): pela janela. */
+export function useWidth(ref: React.RefObject<HTMLElement | null>, fallback: number): number {
+  const [w, setW] = useState(fallback);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setW((old) => {
+      const nw = Math.round(el.getBoundingClientRect().width) || old;
+      // muda só de verdade (evita redesenhar a cada pixel)
+      return Math.abs(nw - old) > 24 ? nw : old;
+    });
+    read();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(read);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', read);
+    return () => window.removeEventListener('resize', read);
+  }, [ref]);
+  return w;
 }

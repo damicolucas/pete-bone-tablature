@@ -40,6 +40,16 @@ describe('cadernos da fanfarra', () => {
     expect(s.sections.map((x) => x.lines.flat().map(fmt).join(' '))).toEqual(['2e2 2e2… 2e2 1e2', '2e1 4e2 1e2 2e2 4e3 3e4', '1e2 5e2/7']);
   });
 
+  it('guarda o que está escrito entre os números (espaço, "-", "...") para a resumida', () => {
+    const s = readCaderno([page()]).sheet;
+    // "2-2 ... 2-1" · "24 12 43" · "1 5/7"
+    expect(s.sections.map((x) => x.lines.flat().map((n) => n.after ?? '|'))).toEqual([
+      ['-', ' ... ', '-', '|'],
+      ['', ' ', '', ' ', '', '|'],
+      [' ', '|'],
+    ]);
+  });
+
   it('linhas parecidas uma embaixo da outra seguem em sequência; " / " com espaço não é a/b', () => {
     const p = page();
     const put = (s: string, x: number, y: number) => {

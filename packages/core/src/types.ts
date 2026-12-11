@@ -113,4 +113,14 @@ export interface NoteEvent {
   altFingerings?: (Fingering | null)[];
   /** Override manual; senão é calculado por toFingering. */
   fingering?: Fingering;
+  /** Como a nota está escrita no caderno (para a versão resumida sair igual ao papel). */
+  written?: Written;
+}
+
+/** O que vem depois do número no caderno. */
+export interface Written {
+  /** Texto até o próximo número na mesma linha: "" (colado), " ", "-", " - ", "...", "~"… */
+  after?: string;
+  /** A linha do caderno termina nesta nota. */
+  lineEnd?: true;
 }

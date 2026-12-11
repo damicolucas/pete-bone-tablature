@@ -1,9 +1,9 @@
-import { A4, LYRE_CARD, renderCardSvg } from '@pbtab/card';
-import { layoutCard, lineCount, mainMeter, meterLabel, splitBySections, validateBars, type Arrangement, type ImportResult } from '@pbtab/core';
+import { LYRE_CARD, renderCardSvg } from '@pbtab/card';
+import { layoutCard, lineCount, screenBarsPerLine, mainMeter, meterLabel, splitBySections, validateBars, type Arrangement, type ImportResult } from '@pbtab/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadArrangement } from '../library';
 import type { Library } from '../store';
-import { CountBubble, Icon, Menu, MenuItem, Segmented, Switch } from '../ui';
+import { CountBubble, Icon, Menu, MenuItem, Segmented, Switch, useWidth } from '../ui';
 import { formOptions, usePlayer } from '../usePlayer';
 import { EditorView } from './EditorView';
 import { StaffView } from './StaffView';
@@ -48,10 +48,17 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
   }, [song.id, song.voices, stop]);
 
   const layout = useMemo(() => layoutCard(song, voice.id), [song, voice.id]);
-  const lyre = useMemo(() => renderCardSvg(layout, LYRE_CARD, { names, style }), [layout, names, style]);
-  // na tela, cartão de lira; se não cabe legível, mostra em A4 (imprimir fica no Repertório)
-  const size = lyre.fits ? 'lyre' : 'a4';
-  const card = size === 'lyre' ? lyre : renderCardSvg(layout, A4, { names, style });
+  // Na tela o cartão é para ler e tocar: corre na largura disponível (menos compassos por linha
+  // em tela estreita) e cresce para baixo, em vez de encolher a letra para caber numa folha.
+  // Cartão de lira e A4 ficam para a impressão (Repertório).
+  const stageW = useWidth(cardRef, 360);
+  const screenLayout = useMemo(() => {
+    // casa de colcheia com pelo menos ~18 px: quantos ticks cabem numa linha
+    const maxTicks = Math.round((240 * Math.min(stageW, 520) * 0.92) / 18);
+    return layoutCard(song, voice.id, { barsPerLine: screenBarsPerLine(song, maxTicks) });
+  }, [song, voice.id, stageW]);
+  const card = useMemo(() => renderCardSvg(style === 'compact' ? layout : screenLayout, { widthMm: LYRE_CARD.widthMm, heightMm: 2000 }, { names, style, fitHeight: true }), [layout, screenLayout, names, style]);
+  const size = 'screen';
   const issues = useMemo(() => validateBars(song), [song]);
   const lines = lineCount(voice);
   const parts = useMemo(() => formOptions(song), [song]);
@@ -185,8 +192,6 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
         <EditorView key={editKey} song={song} onChange={lib.upsert} startPanel={editPanel} />
       ) : (
         <>
-          {!lyre.fits && <p className="note-line">Não cabe legível no cartão de lira, então aparece em A4. Na impressão do repertório, escolha “uma música por folha” ou divida a música em partes.</p>}
-
           <section className={`stage ${size}`} ref={cardRef}>
             <div className="card" dangerouslySetInnerHTML={{ __html: card.svg }} />
             {showStaff && (

@@ -91,14 +91,40 @@ describe('cartão de lira', () => {
     expect(renderCardSvg(card, LYRE_CARD, { legend: true }).svg).toContain('contratempo');
   });
 
-  it('resumida: números em fila, sem régua de tempos, todas as notas destacáveis e maiores', () => {
+  it('resumida no formato do caderno: cabeçalho da fanfarra, caixa da seção, todas as notas destacáveis', () => {
     const full = renderCardSvg(card);
     const short = renderCardSvg(card, LYRE_CARD, { style: 'compact' });
     const notes = (svg: string) => (svg.match(/data-note="/g) ?? []).length;
     expect(notes(short.svg)).toBe(notes(full.svg));
-    // a régua desenha um círculo por colcheia; na resumida só sobram os pontos de pausa
-    expect((short.svg.match(/<circle/g) ?? []).length).toBeLessThan((full.svg.match(/<circle/g) ?? []).length / 3);
-    expect(short.noteMm).toBeGreaterThan(full.noteMm);
+    expect(short.svg).toContain('>BOCAS<');
+    expect(short.svg).toContain('(trBone)');
+    expect(short.svg).toContain('Forma: ||');
+    // sem régua de tempos: nenhum círculo
+    expect(short.svg).not.toContain('<circle');
     expect(short.fits).toBe(true);
+  });
+
+  it('resumida segue as linhas e os separadores do caderno quando a música veio de um', () => {
+    const a = structuredClone(arr);
+    const v = a.voices[0]!;
+    const ord = [...v.notes];
+    // as 3 primeiras notas: "2-2 ... 2" e a linha termina na 3ª
+    ord[0]!.written = { after: '-' };
+    ord[1]!.written = { after: ' ... ' };
+    ord[2]!.written = { lineEnd: true };
+    const svg = renderCardSvg(layoutCard(a, v.id), LYRE_CARD, { style: 'compact' }).svg;
+    expect(svg).toMatch(/>-<\/text>/);
+    expect(svg).toMatch(/>\.\.\.<\/text>/);
+  });
+
+  it('na tela o cartão cresce para baixo em vez de encolher a letra', () => {
+    const tall = { widthMm: LYRE_CARD.widthMm, heightMm: 1000 };
+    for (const style of ['full', 'compact'] as const) {
+      const fixed = renderCardSvg(card, LYRE_CARD, { style });
+      const fit = renderCardSvg(card, tall, { style, fitHeight: true });
+      const h = Number(/height="([\d.]+)mm"/.exec(fit.svg)![1]);
+      expect(h).toBeLessThan(1000);
+      expect(fit.noteMm).toBeGreaterThanOrEqual(fixed.noteMm - 0.01);
+    }
   });
 });
