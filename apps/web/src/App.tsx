@@ -8,9 +8,9 @@ import { LearnView } from './views/LearnView';
 import { LibraryView } from './views/LibraryView';
 import { PrintView, type PrintJob } from './views/PrintView';
 import { SetlistsView } from './views/SetlistsView';
-import { SongView } from './views/SongView';
+import { SongView, type SongNav } from './views/SongView';
 
-type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean } | { view: 'setlists'; id?: string } | { view: 'learn' } | { view: 'print'; job: PrintJob; back: Route };
+type Route = { view: 'library' } | { view: 'song'; id: string; edit?: boolean; list?: string } | { view: 'setlists'; id?: string } | { view: 'learn' } | { view: 'print'; job: PrintJob; back: Route };
 
 export function App() {
   const lib = useLibrary();
@@ -74,6 +74,20 @@ export function App() {
   }, [toast]);
 
   const open = (id: string, edit = false) => setRoute({ view: 'song', id, edit });
+  // aberta de um repertório: a música sabe a anterior e a próxima
+  const openInList = (id: string, list: string) => setRoute({ view: 'song', id, list });
+  // trocar de música dentro do repertório não empilha telas: "voltar" volta para o repertório
+  const swapSong = (id: string, list: string) => {
+    const next: Route = { view: 'song', id, list };
+    try {
+      history.replaceState({ route: routeKey(next) }, '');
+    } catch {
+      /* sem histórico */
+    }
+    routes.current.set(routeKey(next), next);
+    setRouteState(next);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  };
   const song = route.view === 'song' ? lib.songs.find((s) => s.id === route.id) : undefined;
   const print = (job: PrintJob) => setRoute({ view: 'print', job, back: route });
   const share = async (a: Arrangement) => {
@@ -137,15 +151,39 @@ export function App() {
             }}
           />
         )}
-        {route.view === 'song' && song && <SongView key={song.id} song={song} startInEditor={route.edit} lib={lib} report={report} onOpen={open} onShare={share} onBack={() => goBack({ view: 'library' })} onToast={setToast} />}
+        {route.view === 'song' && song && (
+          <SongView
+            key={song.id}
+            song={song}
+            startInEditor={route.edit}
+            lib={lib}
+            report={report}
+            nav={route.list ? listNav(lib, route.list, song.id) : undefined}
+            onGo={(id) => route.list && swapSong(id, route.list)}
+            onOpen={open}
+            onShare={share}
+            onBack={() => goBack(route.list ? { view: 'setlists', id: route.list } : { view: 'library' })}
+            onToast={setToast}
+          />
+        )}
         {route.view === 'song' && !song && <p className="hint">Música não encontrada.</p>}
         {route.view === 'learn' && <LearnView />}
-        {route.view === 'setlists' && <SetlistsView key={route.id ?? 'all'} lib={lib} initialId={route.id} onOpen={open} onPrint={print} onToast={setToast} />}
+        {route.view === 'setlists' && <SetlistsView key={route.id ?? 'all'} lib={lib} initialId={route.id} onOpen={openInList} onPrint={print} onToast={setToast} />}
       </main>
     </div>
   );
 }
 
 function routeKey(r: Route): string {
-  return r.view === 'song' ? `song:${r.id}:${r.edit ? 'e' : ''}` : r.view === 'setlists' ? `setlists:${r.id ?? ''}` : r.view === 'print' ? `print:${r.job.title ?? r.job.songs.map((x) => x.id).join(',')}:${r.job.voiceName}:${r.job.perSheet ?? ''}:${r.job.size}` : r.view;
+  return r.view === 'song' ? `song:${r.id}:${r.edit ? 'e' : ''}:${r.list ?? ''}` : r.view === 'setlists' ? `setlists:${r.id ?? ''}` : r.view === 'print' ? `print:${r.job.title ?? r.job.songs.map((x) => x.id).join(',')}:${r.job.voiceName}:${r.job.perSheet ?? ''}:${r.job.size}` : r.view;
+}
+
+/** Lugar da música no repertório: anterior, próxima e posição. */
+function listNav(lib: ReturnType<typeof useLibrary>, listId: string, songId: string): SongNav | undefined {
+  const list = lib.setlists.find((l) => l.id === listId);
+  if (!list) return undefined;
+  const items = list.items.map((it) => lib.songs.find((s) => s.id === it.arrangementId)).filter((s): s is NonNullable<typeof s> => !!s);
+  const i = items.findIndex((s) => s.id === songId);
+  if (i < 0) return undefined;
+  return { listName: list.name, index: i, total: items.length, prev: items[i - 1], next: items[i + 1] };
 }

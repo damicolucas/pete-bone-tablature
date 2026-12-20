@@ -17,7 +17,7 @@ const stylePref = (): CardStyle => {
 };
 
 /** Repertórios: listas com nome e a ordem em que a fanfarra toca. */
-export function SetlistsView({ lib, initialId, onOpen, onPrint, onToast }: { lib: Library; initialId?: string; onOpen: (id: string) => void; onPrint: (job: PrintJob) => void; onToast: (msg: string) => void }) {
+export function SetlistsView({ lib, initialId, onOpen, onPrint, onToast }: { lib: Library; initialId?: string; onOpen: (id: string, list: string) => void; onPrint: (job: PrintJob) => void; onToast: (msg: string) => void }) {
   const [selId, setSelId] = useState<string | null>(() => initialId ?? lib.setlists[0]?.id ?? null);
   const sel = lib.setlists.find((s) => s.id === selId) ?? null;
   const [newName, setNewName] = useState('');
@@ -78,7 +78,7 @@ export function SetlistsView({ lib, initialId, onOpen, onPrint, onToast }: { lib
       )}
       {!lib.setlists.length && <p className="empty">Nenhum repertório ainda. Crie um e ponha as músicas na ordem do show. Recebeu o arquivo de alguém? Importe em Músicas.</p>}
 
-      {sel && <SetlistEditor key={sel.id} setlist={sel} songs={lib.songs} onChange={update} onOpen={onOpen} onPrint={onPrint} onToast={onToast} onDelete={() => (lib.setSetlists((ls) => ls.filter((l) => l.id !== sel.id)), setSelId(lib.setlists.find((l) => l.id !== sel.id)?.id ?? null))} />}
+      {sel && <SetlistEditor key={sel.id} setlist={sel} songs={lib.songs} onChange={update} onOpen={(id) => onOpen(id, sel.id)} onPrint={onPrint} onToast={onToast} onDelete={() => (lib.setSetlists((ls) => ls.filter((l) => l.id !== sel.id)), setSelId(lib.setlists.find((l) => l.id !== sel.id)?.id ?? null))} />}
     </div>
   );
 }

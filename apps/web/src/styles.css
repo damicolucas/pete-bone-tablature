@@ -638,3 +638,54 @@ button.big { padding: 16px; font-size: 18px; }
     .toast { bottom: 144px; }
   }
 }
+
+/* ---- repertório aberto: anterior / próxima ---- */
+.list-nav { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; padding: 4px; border-radius: 999px; background: var(--raised); }
+.list-pos { flex: 1 1 auto; min-width: 0; text-align: center; font-size: 14px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list-pos b { color: var(--ink); }
+.next-song { margin-top: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* faixas de toque nas laterais (celular): à direita a próxima, à esquerda a anterior */
+.edge-tap { display: none; }
+@media (max-width: 899px) {
+  .edge-tap { display: -webkit-box; display: -webkit-flex; display: flex; -webkit-align-items: center; align-items: center; -webkit-justify-content: center; justify-content: center; position: fixed; z-index: 30; top: 30vh; bottom: calc(var(--nav-h) + 96px); width: 15vw; max-width: 72px; padding: 0; border: 0; background: transparent; color: var(--faint); opacity: 0.5; -webkit-tap-highlight-color: rgba(0, 0, 0, 0.08); }
+  .edge-tap.prev { left: 0; }
+  .edge-tap.next { right: 0; }
+  .edge-tap:active { opacity: 1; background: rgba(127, 127, 127, 0.12); }
+  .sun .edge-tap { bottom: calc(var(--nav-h) + 12px); }
+}
+
+/* ---- modo sol: claro, alto contraste, sem barra flutuante sobre o cartão ---- */
+.sun {
+  --stage: #ffffff;
+  --panel: #f1f1f1;
+  --raised: #e4e4e4;
+  --hover: #d6d6d6;
+  --line: #000000;
+  --ink: #000000;
+  --muted: #1c1c1c;
+  --faint: #444444;
+  --brass: #7a4f00;
+  --brass-hi: #5c3b00;
+  --brass-ink: #ffffff;
+  --hl: #c4000b;
+  --ok: #0a5c1b;
+  --warn: #6b4600;
+  --err: #a8001a;
+  color-scheme: light;
+}
+.sun body { background: #fff; color: #000; }
+.sun .card svg, .sun .sheet svg { box-shadow: none; border: 2px solid #000; border-radius: 0; }
+.sun .playbar { display: none; }
+.sun .app.with-player { padding-bottom: 0; }
+.sun .nav { border-top: 2px solid #000; }
+.sun .btn-secondary, .sun .select-pill, .sun .segmented { border-color: #000; }
+.sun .card g[data-note].on text:not([fill='none']) { fill: #c4000b; }
+@media (max-width: 899px) {
+  .sun .app.with-player { padding-bottom: var(--nav-h); }
+}
+/* modo sol no celular: o play volta para o topo da música; tocando, só um botão pequeno de parar */
+@media (max-width: 899px) {
+  .sun .action-row .play-big { display: grid; width: 52px; height: 52px; box-shadow: none; }
+}
+.sun-stop { position: fixed; z-index: 35; right: 14px; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; border: 2px solid #fff; }
+@media (min-width: 900px) { .sun-stop { bottom: 20px; } }

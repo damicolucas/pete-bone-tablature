@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { downloadArrangement } from '../library';
 import type { Library } from '../store';
 import { CountBubble, Icon, Menu, MenuItem, Segmented, Switch, useWidth } from '../ui';
+import { useSun, useWakeLock } from '../sun';
 import { formOptions, usePlayer } from '../usePlayer';
 import { EditorView } from './EditorView';
 import { StaffView } from './StaffView';
@@ -19,13 +20,27 @@ export interface SongViewProps {
   onShare: (song: Arrangement) => void;
   onBack: () => void;
   onToast: (msg: string) => void;
+  /** Aberta de um repertório: anterior, próxima e posição. */
+  nav?: SongNav;
+  onGo?: (id: string) => void;
+}
+
+export interface SongNav {
+  listName: string;
+  index: number;
+  total: number;
+  prev?: Arrangement;
+  next?: Arrangement;
 }
 
 type CardStyle = 'full' | 'compact';
 
-export function SongView({ song, startInEditor, lib, report, onOpen, onShare, onBack, onToast }: SongViewProps) {
+export function SongView({ song, startInEditor, lib, report, onOpen, onShare, onBack, onToast, nav, onGo }: SongViewProps) {
   const [tab, setTab] = useState<Tab>(startInEditor ? 'edit' : 'card');
-  const [voiceId, setVoiceId] = useState(song.voices[0]!.id);
+  // a voz do instrumento que a pessoa escolheu por último (trocar de música não volta para o trompete)
+  const [voiceId, setVoiceId] = useState(() => (song.voices.find((v) => v.instrument === prefStr('pbtab.instrument')) ?? song.voices[0]!).id);
+  const [sun, setSun] = useSun();
+  useWakeLock(tab === 'card');
   const voice = song.voices.find((v) => v.id === voiceId) ?? song.voices[0]!;
   const [line, setLine] = useState(1);
   const [tempoPct, setTempoPct] = useState(100);
@@ -53,10 +68,10 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
   // Cartão de lira e A4 ficam para a impressão (Repertório).
   const stageW = useWidth(cardRef, 360);
   const screenLayout = useMemo(() => {
-    // casa de colcheia com pelo menos ~18 px: quantos ticks cabem numa linha
-    const maxTicks = Math.round((240 * Math.min(stageW, 520) * 0.92) / 18);
+    // casa de colcheia com pelo menos ~18 px (24 px no modo sol): quantos ticks cabem numa linha
+    const maxTicks = Math.round((240 * Math.min(stageW, 520) * 0.92) / (sun ? 24 : 18));
     return layoutCard(song, voice.id, { barsPerLine: screenBarsPerLine(song, maxTicks) });
-  }, [song, voice.id, stageW]);
+  }, [song, voice.id, stageW, sun]);
   const card = useMemo(() => renderCardSvg(style === 'compact' ? layout : screenLayout, { widthMm: LYRE_CARD.widthMm, heightMm: 2000 }, { names, style, fitHeight: true }), [layout, screenLayout, names, style]);
   const size = 'screen';
   const issues = useMemo(() => validateBars(song), [song]);
@@ -112,7 +127,16 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
         )}
         <label className="select-pill">
           <span className="sr-only">Voz</span>
-          <select id="voice" value={voice.id} onChange={(e) => (stop(), setVoiceId(e.target.value))}>
+          <select
+            id="voice"
+            value={voice.id}
+            onChange={(e) => {
+              stop();
+              setVoiceId(e.target.value);
+              const inst = song.voices.find((v) => v.id === e.target.value)?.instrument;
+              if (inst) savePrefStr('pbtab.instrument', inst);
+            }}
+          >
             {song.voices.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -136,6 +160,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
             <div className="menu-switches">
               <Switch id="names" checked={names} onChange={(on) => (setNames(on), savePref('pbtab.names', on))} label="Nome das notas acima dos números" />
               <Switch id="show-staff" checked={showStaff} onChange={(on) => (setShowStaff(on), savePref('pbtab.staff', on))} label="Partitura embaixo do cartão" />
+              <Switch id="sun" checked={sun} onChange={setSun} label="Modo sol: claro, alto contraste e números maiores" />
             </div>
           </Menu>
         )}
@@ -192,8 +217,20 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
         <EditorView key={editKey} song={song} onChange={lib.upsert} startPanel={editPanel} />
       ) : (
         <>
+          {nav && <ListNav nav={nav} onGo={(id) => (stop(), onGo?.(id))} />}
+          {sun && playing && (
+            <button className="play-round playing sun-stop" onClick={stop} aria-label="Parar">
+              <Icon name="stop" size={22} />
+            </button>
+          )}
           <section className={`stage ${size}`} ref={cardRef}>
             <div className="card" dangerouslySetInnerHTML={{ __html: card.svg }} />
+            {nav?.next && (
+              <button className="btn btn-secondary next-song" onClick={() => (stop(), onGo?.(nav.next!.id))}>
+                Próxima: {nav.next.title}
+                <Icon name="fwd" />
+              </button>
+            )}
             {showStaff && (
               <>
                 <h2 className="staff-title">
@@ -339,4 +376,49 @@ function savePrefStr(key: string, v: string) {
   } catch {
     /* sem armazenamento */
   }
+}
+
+/**
+ * Repertório aberto: posição, anterior e próxima, e faixas grandes nas laterais da tela
+ * (toque à direita = próxima, à esquerda = anterior) para trocar de música sem mirar.
+ * No computador, as setas ← → do teclado também trocam.
+ */
+function ListNav({ nav, onGo }: { nav: SongNav; onGo: (id: string) => void }) {
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest?.('input, select, textarea') || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'ArrowRight' && nav.next) onGo(nav.next.id);
+      if (e.key === 'ArrowLeft' && nav.prev) onGo(nav.prev.id);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [nav, onGo]);
+  return (
+    <>
+      <nav className="list-nav" aria-label={`Repertório ${nav.listName}`}>
+        <button className="btn-icon" disabled={!nav.prev} onClick={() => nav.prev && onGo(nav.prev.id)} aria-label={nav.prev ? `Anterior: ${nav.prev.title}` : 'Sem anterior'}>
+          <Icon name="back" />
+        </button>
+        <span className="list-pos">
+          <b>
+            {nav.index + 1} de {nav.total}
+          </b>{' '}
+          · {nav.listName}
+        </span>
+        <button className="btn-icon" disabled={!nav.next} onClick={() => nav.next && onGo(nav.next.id)} aria-label={nav.next ? `Próxima: ${nav.next.title}` : 'Sem próxima'}>
+          <Icon name="fwd" />
+        </button>
+      </nav>
+      {nav.prev && (
+        <button className="edge-tap prev" onClick={() => onGo(nav.prev!.id)} aria-label={`Anterior: ${nav.prev.title}`}>
+          <Icon name="back" size={28} />
+        </button>
+      )}
+      {nav.next && (
+        <button className="edge-tap next" onClick={() => onGo(nav.next!.id)} aria-label={`Próxima: ${nav.next.title}`}>
+          <Icon name="fwd" size={28} />
+        </button>
+      )}
+    </>
+  );
 }
