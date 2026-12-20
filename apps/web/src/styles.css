@@ -689,3 +689,22 @@ button.big { padding: 16px; font-size: 18px; }
 }
 .sun-stop { position: fixed; z-index: 35; right: 14px; bottom: calc(var(--nav-h) + 14px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; border: 2px solid #fff; }
 @media (min-width: 900px) { .sun-stop { bottom: 20px; } }
+
+/* ---- tela cheia: só o cartão (ou a partitura) e os controles de tocar ---- */
+.fs .side, .fs .nav, .fs-song > .back, .fs-song > .song-hero, .fs-song > .action-row, .fs-song > .callout, .fs-song > .issues, .fs-song > details, .fs-song > .panel { display: none !important; }
+.fs .app { display: block; padding: 0 0 calc(var(--bar-h) + 8px); max-width: none; }
+.fs .main { padding: 0 10px; max-width: none; margin: 0; }
+.fs-bar { position: -webkit-sticky; position: sticky; top: 0; z-index: 45; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 4px; background: var(--stage); }
+.fs-title { flex: 1 1 120px; min-width: 0; text-align: right; font: 700 15px/1.2 var(--display); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-song .stage { padding-top: 6px; }
+.fs-song .card { max-width: min(100%, 960px, 150vh); }
+.fs-song .sheet { max-width: min(100%, 1100px); }
+.fs-staff .stage > .card, .fs-staff .next-song { display: none; }
+/* no modo sol a barra do player some; em tela cheia ela volta (é o lugar dos controles) */
+.fs.sun .playbar { display: grid; }
+.fs.sun .sun-stop { display: none; }
+@media (max-width: 899px) {
+  .fs .app, .fs .app.with-player { padding: 0 0 calc(var(--bar-h) + 8px); }
+  .fs .playbar { bottom: 0; left: 0; right: 0; border-radius: 0; }
+  .fs .edge-tap { bottom: calc(var(--bar-h) + 12px); }
+}

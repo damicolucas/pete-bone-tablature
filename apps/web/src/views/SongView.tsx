@@ -41,6 +41,30 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
   const [voiceId, setVoiceId] = useState(() => (song.voices.find((v) => v.instrument === prefStr('pbtab.instrument')) ?? song.voices[0]!).id);
   const [sun, setSun] = useSun();
   useWakeLock(tab === 'card');
+  // tela cheia: só o cartão (ou a partitura) e os controles de tocar
+  const [fs, setFs] = useState(false);
+  const [fsView, setFsView] = useState<'tab' | 'staff'>('tab');
+  useEffect(() => {
+    document.documentElement.classList.toggle('fs', fs);
+    if (!fs) return;
+    const left = () => !document.fullscreenElement && setFs(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setFs(false);
+    document.addEventListener('fullscreenchange', left);
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('fullscreenchange', left);
+      window.removeEventListener('keydown', esc);
+      document.documentElement.classList.remove('fs');
+      if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => undefined);
+    };
+  }, [fs]);
+  const enterFs = (view: 'tab' | 'staff') => {
+    setFsView(view);
+    setFs(true);
+    // tela cheia de verdade onde o navegador deixa; no iPhone fica só sem a moldura do app
+    void document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => undefined);
+    requestAnimationFrame(() => window.scrollTo(0, 0));
+  };
   const voice = song.voices.find((v) => v.id === voiceId) ?? song.voices[0]!;
   const [line, setLine] = useState(1);
   const [tempoPct, setTempoPct] = useState(100);
@@ -103,7 +127,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
   const meta = [song.artist, song.ensemble, song.arranger && `arranjo de ${song.arranger}`].filter(Boolean).join(', ');
 
   return (
-    <div className="song page">
+    <div className={`song page${fs ? ` fs-song fs-${fsView}` : ''}`}>
       <CountBubble word={count} />
       <button className="btn-icon back" onClick={onBack} aria-label="Voltar para Músicas" title="Voltar">
         <Icon name="back" />
@@ -161,6 +185,12 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
               <Switch id="names" checked={names} onChange={(on) => (setNames(on), savePref('pbtab.names', on))} label="Nome das notas acima dos números" />
               <Switch id="show-staff" checked={showStaff} onChange={(on) => (setShowStaff(on), savePref('pbtab.staff', on))} label="Partitura embaixo do cartão" />
               <Switch id="sun" checked={sun} onChange={setSun} label="Modo sol: claro, alto contraste e números maiores" />
+              <button className="btn btn-secondary sm" onClick={() => enterFs('tab')}>
+                <Icon name="expand" size={18} /> Tablatura em tela cheia
+              </button>
+              <button className="btn btn-secondary sm" onClick={() => enterFs('staff')}>
+                <Icon name="expand" size={18} /> Partitura em tela cheia
+              </button>
             </div>
           </Menu>
         )}
@@ -217,6 +247,34 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
         <EditorView key={editKey} song={song} onChange={lib.upsert} startPanel={editPanel} />
       ) : (
         <>
+          {fs && (
+            <div className="fs-bar" role="toolbar" aria-label="Tela cheia">
+              <button className="btn-icon" onClick={() => setFs(false)} aria-label="Sair da tela cheia" title="Sair da tela cheia (Esc)">
+                <Icon name="close" />
+              </button>
+              <Segmented
+                label="O que mostrar"
+                value={fsView}
+                onChange={(v) => setFsView(v)}
+                options={[
+                  { value: 'tab', label: 'Tablatura' },
+                  { value: 'staff', label: 'Partitura' },
+                ]}
+              />
+              {fsView === 'tab' && (
+                <Segmented
+                  label="Jeito da tablatura"
+                  value={style}
+                  onChange={changeStyle}
+                  options={[
+                    { value: 'full', label: 'Compassos' },
+                    { value: 'compact', label: 'Resumida' },
+                  ]}
+                />
+              )}
+              <span className="fs-title">{song.title}</span>
+            </div>
+          )}
           {nav && <ListNav nav={nav} onGo={(id) => (stop(), onGo?.(id))} />}
           {sun && playing && (
             <button className="play-round playing sun-stop" onClick={stop} aria-label="Parar">
@@ -231,7 +289,7 @@ export function SongView({ song, startInEditor, lib, report, onOpen, onShare, on
                 <Icon name="fwd" />
               </button>
             )}
-            {showStaff && (
+            {(fs ? fsView === 'staff' : showStaff) && (
               <>
                 <h2 className="staff-title">
                   Partitura da voz {voice.name.toLowerCase()} {voice.instrument === 'trombone' ? '(clave de fá, som real)' : '(clave de sol, como o trompetista lê)'}
