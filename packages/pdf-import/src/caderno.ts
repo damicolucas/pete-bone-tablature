@@ -175,7 +175,7 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
   // linhas de nomes e de números
   const content = noteRowsAll.filter((r) => r.y > headerEnd && r.size > 18);
   const accidentals = page.glyphs.filter((g) => /[♭♯#]/.test(g.ch) && !isNoteFont(g) && g.y > headerEnd);
-  type Line = { y: number; size: number; notes: { f: Fingering; x: number; slashBefore: boolean; hold: number; after?: string }[]; repeat: number; names?: string[] };
+  type Line = { y: number; size: number; notes: { f: Fingering; x: number; slashBefore: boolean; hold: number; after?: string; gap?: number; before?: string }[]; repeat: number; names?: string[] };
   const lines: Line[] = [];
   let pendingNames: { y: number; names: string[] } | null = null;
   const letterRows: { y: number; size: number; glyphs: Glyph[]; names: string[]; repeat: number }[] = [];
@@ -219,7 +219,18 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
       slash = false;
     });
     // o que está escrito entre um número e o próximo ("", " ", "-", "...", "~"), para a resumida sair igual ao papel
-    notes.forEach((n, i) => (n.after = between(core, at[i]!, at[i + 1])));
+    // "...111": o que vem antes do 1º número da linha
+    if (notes.length && at[0]! > 0) {
+      const pre = core.slice(0, at[0]).map((g) => g.ch).join('').replace(/\.\.\.|…/g, '...').trim();
+      if (pre) notes[0]!.before = pre;
+    }
+    notes.forEach((n, i) => {
+      n.after = between(core, at[i]!, at[i + 1]);
+      // vão de verdade até o próximo número, em corpos da letra (o papel mostra o tempo pela distância)
+      const g = core[at[i]!]!;
+      const nx = at[i + 1] !== undefined ? core[at[i + 1]!]! : undefined;
+      if (nx) n.gap = Math.round((Math.max(0, nx.x - (g.x + g.w)) / g.size) * 100) / 100;
+    });
     const names = pendingNames && r.y - pendingNames.y < r.size * 1.8 ? pendingNames.names : undefined;
     pendingNames = null;
     lines.push({ y: r.y, size: r.size, notes, repeat, ...(names ? { names } : {}) });
@@ -244,7 +255,10 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
       notes.forEach((n, i) => {
         const next = notes[i + 1];
         const g = lr.glyphs.find((x) => x.x === n.x);
-        if (g && next) n.after = next.x - (g.x + g.w) > g.size * 0.18 ? ' ' : '';
+        if (g && next) {
+          n.after = next.x - (g.x + g.w) > g.size * 0.18 ? ' ' : '';
+          n.gap = Math.round((Math.max(0, next.x - (g.x + g.w)) / g.size) * 100) / 100;
+        }
       });
       lines.push({ y: lr.y, size: lr.size, notes, repeat: lr.repeat });
     }
@@ -282,7 +296,22 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
   labels.sort((a, b) => a.y - b.y);
 
   // seções: cada linha fica com o último rótulo acima dela
-  const sectionOf = (y: number, size: number) => labels.filter((lb) => lb.y < y + size * 0.6).at(-1);
+  // Com traços entre as seções, a linha é da caixa que está no mesmo bloco (a caixa pode estar
+  // no meio do bloco, ao lado da 2ª linha); sem traços, do último rótulo acima.
+  // o traço embaixo do cabeçalho (acima da 1ª linha de números) não separa seção,
+  // nem a borda de baixo da caixa (abaixo da última linha)
+  const firstTop = Math.min(Infinity, ...merged.map((l) => l.y - l.size));
+  const lastBottom = Math.max(-Infinity, ...merged.map((l) => l.y + l.size * 0.6));
+  const blockRules = rules.filter((r) => r > firstTop && r < lastBottom);
+  const sectionOf = (y: number, size: number) => {
+    if (blockRules.length) {
+      const top = Math.max(-Infinity, ...blockRules.filter((r) => r < y));
+      const bottom = Math.min(Infinity, ...blockRules.filter((r) => r > y));
+      const inBlock = labels.filter((lb) => lb.y > top && lb.y < bottom);
+      if (inBlock.length) return inBlock.filter((lb) => lb.y < y + size * 0.6).at(-1) ?? inBlock[0];
+    }
+    return labels.filter((lb) => lb.y < y + size * 0.6).at(-1);
+  };
   const sections: DraftSection[] = [];
   let mismatches = 0;
   // casa escrita no meio da linha (colchete sobre as notas): divide a linha pela posição
@@ -312,9 +341,11 @@ export function readCaderno(pages: PageContent[], fileName = ''): CadernoRead {
         // "2/6 4": o que vem depois é o que está depois da última opção
         if (n.after !== undefined) draft.at(-1)!.after = n.after;
         else delete draft.at(-1)!.after;
+        if (n.gap !== undefined) draft.at(-1)!.gap = n.gap;
+        else delete draft.at(-1)!.gap;
         continue;
       }
-      draft.push({ fingering: n.f, ...(n.hold ? { holdBeats: n.hold } : {}), ...(n.after !== undefined ? { after: n.after } : {}) });
+      draft.push({ fingering: n.f, ...(n.hold ? { holdBeats: n.hold } : {}), ...(n.before ? { before: n.before } : {}), ...(n.after !== undefined ? { after: n.after } : {}), ...(n.gap !== undefined ? { gap: n.gap } : {}) });
     }
     if (l.names && instrument) mismatches += crossCheck(l.names, l.notes, instrument);
     if (inline.length) {

@@ -19,6 +19,10 @@ export interface DraftNote {
   holdBeats?: number;
   /** Texto escrito entre este número e o próximo na linha ("", " ", "-", "..."). */
   after?: string;
+  /** Distância até o próximo número no papel, em corpos da letra. */
+  gap?: number;
+  /** Texto antes do 1º número da linha ("..."). */
+  before?: string;
 }
 
 export interface DraftSection {
@@ -206,7 +210,9 @@ export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement;
           pitch: cell.concert,
           fingering: dn.fingering,
           ...(alts.length && alts.every((a) => a !== undefined) ? { alternatives: alts as number[], altFingerings: dn.alternatives! } : {}),
-          ...(dn.after !== undefined ? { written: { after: dn.after } } : {}),
+          ...(dn.after !== undefined || dn.gap !== undefined || dn.before
+            ? { written: { ...(dn.before ? { before: dn.before } : {}), ...(dn.after !== undefined ? { after: dn.after } : {}), ...(dn.gap !== undefined ? { gap: dn.gap } : {}) } }
+            : {}),
         });
         t += dur;
       }

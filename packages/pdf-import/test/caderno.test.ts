@@ -50,6 +50,36 @@ describe('cadernos da fanfarra', () => {
     ]);
   });
 
+  it('guarda a distância de verdade entre os números (junto = mesmo tempo, longe = outro)', () => {
+    const s = readCaderno([page()]).sheet;
+    // "24 12": entre 2 e 4 vão de 0,05 corpo; entre 4 e 1 (com espaço) 0,55
+    const a = s.sections[1]!.lines.flat().map((n) => n.gap);
+    expect(a.slice(0, 2)).toEqual([0.05, 0.55]);
+    expect(a.at(-1)).toBeUndefined();
+  });
+
+  it('guarda o "..." que abre a linha antes do 1º número', () => {
+    const p = page();
+    p.glyphs = p.glyphs.filter((g) => g.y !== 420);
+    [...'...1 5'].forEach((ch, i) => ch !== ' ' && p.glyphs.push({ ch, font: 'Aptly', x: 51 + i * 22, y: 420, size: 44, w: 19.8 }));
+    const s = readCaderno([p]).sheet;
+    expect(s.sections[2]!.lines[0]![0]!.before).toBe('...');
+  });
+
+  it('com traços entre as seções, a caixa no meio do bloco vale para a 1ª linha também', () => {
+    const p = page();
+    // bloco do B com duas linhas e a caixa "B" ao lado da 2ª; traços acima e abaixo do bloco
+    p.glyphs = p.glyphs.filter((g) => !(g.y === 400 && g.ch === 'B') && g.y !== 420);
+    const put = (t: string, x: number, y: number, size: number, font: string) =>
+      [...t].forEach((ch, i) => ch !== ' ' && p.glyphs.push({ ch, font, x: x + i * size * 0.5, y, size, w: size * 0.45 }));
+    put('1 5', 51, 420, 44, 'Aptly');
+    put('B', 522, 470, 21, 'Roboto-Regular');
+    put('6 7', 51, 480, 44, 'Aptly');
+    p.segments.push({ x1: 40, x2: 560, y1: 385, y2: 385, width: 1 }, { x1: 40, x2: 560, y1: 500, y2: 500, width: 1 });
+    const s = readCaderno([p]).sheet;
+    expect(s.sections.map((x) => `${x.name}:${x.lines.length}`)).toEqual(['Intr.:1', 'A:1', 'B:2']);
+  });
+
   it('linhas parecidas uma embaixo da outra seguem em sequência; " / " com espaço não é a/b', () => {
     const p = page();
     const put = (s: string, x: number, y: number) => {

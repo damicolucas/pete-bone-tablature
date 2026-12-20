@@ -117,6 +117,19 @@ describe('cartão de lira', () => {
     expect(svg).toMatch(/>\.\.\.<\/text>/);
   });
 
+  it('resumida usa a distância do papel entre os números', () => {
+    const a = structuredClone(arr);
+    const v = a.voices[0]!;
+    const [n0, n1, n2] = v.notes;
+    n0!.written = { after: '', gap: 0.05 };
+    n1!.written = { after: ' ', gap: 1.6 };
+    n2!.written = { lineEnd: true };
+    const svg = renderCardSvg(layoutCard(a, v.id), LYRE_CARD, { style: 'compact' }).svg;
+    const xs = [n0!, n1!, n2!].map((n) => Number(new RegExp(`data-note="${n.id}"><text x="([\\d.]+)"`).exec(svg)![1]));
+    // 1º→2º bem junto; 2º→3º bem longe
+    expect(xs[2]! - xs[1]!).toBeGreaterThan((xs[1]! - xs[0]!) * 2.5);
+  });
+
   it('na tela o cartão cresce para baixo em vez de encolher a letra', () => {
     const tall = { widthMm: LYRE_CARD.widthMm, heightMm: 1000 };
     for (const style of ['full', 'compact'] as const) {

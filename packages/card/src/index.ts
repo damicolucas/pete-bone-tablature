@@ -320,6 +320,7 @@ function paperSections(card: CardLayout): PSection[] {
           return;
         }
         if (it.kind !== 'note') return;
+        if (paper && it.written?.before) push({ kind: 'sep', text: it.written.before, w: sepWidth(it.written.before) + 0.04 });
         push({ kind: 'note', noteId: it.noteId, options: it.options, names: it.names, w: noteW(it.options.length) });
         let after: string;
         if (paper) {
@@ -328,6 +329,12 @@ function paperSections(card: CardLayout): PSection[] {
             return;
           }
           after = it.written?.after ?? '';
+          // a distância do papel manda: junto = mesmo tempo, longe = outro tempo
+          const gap = it.written?.gap;
+          if (gap !== undefined) {
+            push({ kind: 'sep', text: after, w: Math.max(gap, after.trim() ? sepWidth(after.trim()) + 0.06 : 0.02) });
+            return;
+          }
         } else {
           const next = items.slice(k + 1).find((x) => x.kind === 'note');
           if (!next || next.kind !== 'note') return;

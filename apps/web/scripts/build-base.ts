@@ -2,7 +2,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { adoptWithCadernoFingerings, copyRhythm, mergeDraftVoices, parseArrangement, rhythmFromSource, slugify, splitBySections, stringifyArrangement, validateBars, type Arrangement } from '@pbtab/core';
+import { copyRhythm, mergeDraftVoices, parseArrangement, rhythmFromSource, slugify, splitBySections, stringifyArrangement, validateBars, type Arrangement } from '@pbtab/core';
 import { cadernoToImport, extractPage } from '@pbtab/pdf-import';
 import { importMuseScore } from '@pbtab/musicxml';
 import turma from '@pbtab/core/fixtures/turma-do-funil-trombone.json';
@@ -93,14 +93,9 @@ for (const spec of SONGS) {
       for (const v of r.arrangement.voices) {
         const sv = source.voices.find((x) => x.instrument === v.instrument) ?? source.voices[0];
         if (!sv) continue;
-        // mesmas notas da versão com ritmo: usa ela inteira (casas e forma) com as posições do papel
-        const adopted = adoptWithCadernoFingerings(source, sv.id, r.arrangement, v.id);
-        if (adopted) {
-          const keep = { ...r.arrangement, voices: [] };
-          r.arrangement = { ...adopted, title: keep.title, ...(keep.entry ? { entry: keep.entry } : {}), ...(keep.arranger ? { arranger: keep.arranger } : {}), voices: adopted.voices.filter((x) => x.id === sv.id) };
-          issues.push(`${basename(f)}: mesmas notas da versão com ritmo — usei o ritmo, as casas e a forma dela, com as posições do caderno`);
-          continue;
-        }
+        // a música veio do caderno: as notas, as seções e a forma são as do papel; da partitura
+        // só vem o ritmo (casando mesmo com o tom trocado). Partitura inteira só para música
+        // cadastrada a partir dela.
         const t = rhythmFromSource(r.arrangement, v.id, source, sv.id, tr?.apply ? { sections: tr.apply } : {});
         r.arrangement = t.arrangement;
         if (!r.arrangement.tempoBpm || r.arrangement.tempoBpm === 100) r.arrangement.tempoBpm = source.tempoBpm;

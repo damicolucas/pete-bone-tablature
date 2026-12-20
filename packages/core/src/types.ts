@@ -121,6 +121,13 @@ export interface NoteEvent {
 export interface Written {
   /** Texto até o próximo número na mesma linha: "" (colado), " ", "-", " - ", "...", "~"… */
   after?: string;
+  /** Texto antes do número, quando ele abre a linha ("...111": vem segurando de antes). */
+  before?: string;
   /** A linha do caderno termina nesta nota. */
   lineEnd?: true;
+  /**
+   * Distância até o próximo número, em corpos da letra, como no papel. A fanfarra mostra o tempo
+   * pela distância: números do mesmo tempo mais juntos, tempos diferentes mais longe.
+   */
+  gap?: number;
 }
