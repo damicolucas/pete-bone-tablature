@@ -177,6 +177,20 @@ export function parseFormText(text: string, names: string[]): { form: string[]; 
 let seq = 0;
 const id = (p: string) => `${p}${(seq++).toString(36)}`;
 
+/**
+ * Gerador de id de compasso que não repete nenhum do arranjo. O contador acima recomeça a cada
+ * vez que o app abre; numa música salva antes, "b0" já pode existir.
+ */
+function barIds(arr: Arrangement): () => string {
+  const used = new Set(arr.sections.flatMap((s) => [...s.bars, ...(s.endings ?? []).flatMap((e) => e.bars)].map((b) => b.id)));
+  return () => {
+    let x = id('b');
+    while (used.has(x)) x = id('b');
+    used.add(x);
+    return x;
+  };
+}
+
 /** Monta o arranjo com ritmo provisório a partir do caderno. */
 export function draftArrangement(sheet: DraftSheet): { arrangement: Arrangement; issues: ImportIssue[] } {
   const issues: ImportIssue[] = [];
@@ -305,6 +319,7 @@ function uniqueSectionId(name: string, existing: Section[]): string {
  */
 export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrangement {
   const out: Arrangement = structuredClone(base);
+  const newBar = barIds(out);
   const v = structuredClone(other.voices[0]!);
   let vid = v.id;
   for (let i = 2; out.voices.some((x) => x.id === vid); i++) vid = `${v.id}-${i}`;
@@ -323,7 +338,7 @@ export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrange
     // ritmo provisório não entra na anacruse de um arranjo que já tem ritmo
     const skip = target.bars[0]?.pickup && !os.bars[0]?.pickup ? 1 : 0;
     os.bars.forEach((b, i) => {
-      while (target!.bars.length <= i + skip) target!.bars.push({ id: id('b') });
+      while (target!.bars.length <= i + skip) target!.bars.push({ id: newBar() });
       barMap.set(b.id, target!.bars[i + skip]!.id);
     });
     for (const e of os.endings ?? []) {
@@ -331,7 +346,7 @@ export function mergeDraftVoices(base: Arrangement, other: Arrangement): Arrange
       let te = target.endings.find((x) => x.number === e.number);
       if (!te) target.endings.push((te = { number: e.number, bars: [] }));
       e.bars.forEach((b, i) => {
-        while (te!.bars.length <= i) te!.bars.push({ id: id('b') });
+        while (te!.bars.length <= i) te!.bars.push({ id: newBar() });
         barMap.set(b.id, te!.bars[i]!.id);
       });
     }
@@ -511,6 +526,7 @@ export function applyRhythm(
   o: { meter?: Meter; bpm?: number; pickup?: Ticks } = {},
 ): Arrangement {
   const out: Arrangement = structuredClone(arr);
+  const newBar = barIds(out);
   const section = out.sections.find((s) => s.id === sectionId);
   const voice = out.voices.find((v) => v.id === voiceId);
   if (!section || !voice) return arr;
@@ -524,6 +540,25 @@ export function applyRhythm(
   const meter = o.meter ?? arr.meter;
   const barLen = ticksPerBar(meter);
   const pickup = o.pickup && o.pickup < barLen ? o.pickup : 0;
+  // As outras vozes dividem os compassos da seção: guarda onde cada nota delas estava (em
+  // tempo absoluto no corpo da seção) antes de mudar anacruse e compassos.
+  const oldRes = resolveBars(arr);
+  const oldAbs = new Map<string, Ticks>();
+  {
+    let t = 0;
+    for (const b of section.bars) {
+      oldAbs.set(b.id, t);
+      t += oldRes.get(b.id)?.length ?? barLen;
+    }
+  }
+  const oldPickup = section.bars[0]?.pickup ? (oldRes.get(section.bars[0].id)?.length ?? 0) : 0;
+  const others = out.voices
+    .filter((v) => v.id !== voiceId)
+    .map((v) => ({
+      v,
+      pending: (arr.rhythmPending ?? []).some((p) => p.voiceId === v.id && p.sectionId === sectionId),
+      notes: v.notes.filter((n) => oldAbs.has(n.bar)).sort((a, b) => oldAbs.get(a.bar)! + a.start - (oldAbs.get(b.bar)! + b.start)),
+    }));
   if (o.meter || o.bpm) {
     section.bars[0] = { ...section.bars[0]!, ...(o.meter ? { meter: o.meter } : {}), ...(o.bpm ? { tempoBpm: o.bpm } : {}) };
   }
@@ -556,12 +591,35 @@ export function applyRhythm(
         const rel = Math.max(0, tm.start - origin);
         p = { index: Math.floor(rel / barLen), start: rel % barLen };
       }
-      while (bars.length <= p.index) bars.push({ id: id('b') });
+      while (bars.length <= p.index) bars.push({ id: newBar() });
       placed[k]!.push({ ...n, bar: bars[p.index]!.id, start: p.start, dur: tm.dur });
     }
   });
   const ids = new Set(mine.map((n) => n.id));
   voice.notes = [...voice.notes.filter((n) => !ids.has(n.id)), ...placed.flat()];
+  // outras vozes no corpo da seção: ritmo provisório segue em fila desde o começo; ritmo de
+  // verdade mantém a distância até o "1" (a anacruse pode ter mudado)
+  for (const o2 of others) {
+    if (!o2.notes.length) continue;
+    const body = section.bars;
+    let t = 0;
+    const abs = o2.notes.map((n) => {
+      if (o2.pending) {
+        const x = t;
+        t += n.dur;
+        return x;
+      }
+      return oldAbs.get(n.bar)! + n.start - oldPickup + pickup;
+    });
+    const lead = Math.min(0, ...abs);
+    const moved = o2.notes.map((n, k) => {
+      const p = place(abs[k]! - lead);
+      while (body.length <= p.index) body.push({ id: newBar() });
+      return { ...n, bar: body[p.index]!.id, start: p.start };
+    });
+    const mv = new Set(moved.map((n) => n.id));
+    o2.v.notes = [...o2.v.notes.filter((n) => !mv.has(n.id)), ...moved];
+  }
   // compassos que sobraram vazios no fim (o rascunho tinha mais compassos que o ritmo pede)
   if (timings.length >= mine.length) {
     const used = new Set(out.voices.flatMap((v) => v.notes.map((n) => n.bar)));

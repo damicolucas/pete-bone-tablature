@@ -52,3 +52,33 @@ describe('jeito do papel (written)', () => {
     expect(r.arrangement.voices[0]!.notes.map(({ written: _w, ...n }) => n)).toEqual(lib.voices[0]!.notes);
   });
 });
+
+describe('ids de compasso', () => {
+  it('marcar o ritmo não cria compasso com id que já existe (o contador recomeça ao abrir o app)', () => {
+    const { arrangement } = draftArrangement(sheet);
+    // simula uma música salva antes, que já usa os ids que o contador vai gerar agora
+    const a = structuredClone(arrangement);
+    const have = new Set(a.sections.flatMap((s) => s.bars.map((b) => b.id)));
+    const top = Math.max(...[...have].map((x) => parseInt(x.slice(1), 36)));
+    const next = Array.from({ length: 40 }, (_, i) => `b${(top + 1 + i).toString(36)}`);
+    a.sections.push({ id: 'x', name: 'X', bars: next.map((id) => ({ id })) });
+    const out = applyRhythm(a, a.voices[0]!.id, 'a', [0, 1920, 3840, 5760, 7680].map((start) => ({ start, dur: 480 })));
+    const ids = out.sections.flatMap((s) => s.bars.map((b) => b.id));
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('seção com duas vozes', () => {
+  it('marcar uma voz com anacruse não deixa a outra (provisória) com nota fora do compasso', async () => {
+    const { validateBars } = await import('../src');
+    const { arrangement } = draftArrangement(sheet);
+    const a = structuredClone(arrangement);
+    const v1 = a.voices[0]!;
+    // segunda voz igual, ainda provisória
+    a.voices.push({ ...structuredClone(v1), id: 'v2', name: 'Trompete', instrument: 'trompete', notes: v1.notes.map((n) => ({ ...n, id: `${n.id}-2` })) });
+    a.rhythmPending = [...(a.rhythmPending ?? []), { voiceId: 'v2', sectionId: 'a' }];
+    // a 1ª voz começa com anacruse de 1 tempo
+    const out = applyRhythm(a, v1.id, 'a', [0, 480, 960, 1440, 1920].map((start) => ({ start, dur: 480 })), { pickup: 480 });
+    expect(validateBars(out).filter((p) => p.severity === 'error')).toEqual([]);
+  });
+});
